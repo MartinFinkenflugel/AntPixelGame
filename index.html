@@ -819,7 +819,14 @@ const Stats = {
     } else this.flush();
     window.addEventListener('online', () => this.flush());
   },
-  solved(levelId) { this.event('solved'); this.event('solved-' + levelId); },
+  // popularity: a level counts as played on its first move, once per level per app open (restarts don't add)
+  playedNow: {},
+  played(lv) {
+    if (this.playedNow[lv.id]) return;
+    this.playedNow[lv.id] = true;
+    this.event('played-' + lv.id); this.event('theme-played-' + themeOf(lv));
+  },
+  solved(lv) { this.event('solved'); this.event('solved-' + lv.id); this.event('theme-solved-' + themeOf(lv)); },
   // public totals for the About panel; the counter JSON is cached by GoatCounter for up to 4 hours
   totals() {
     if (!this.code || !/^https?:$/.test(location.protocol)) return Promise.reject();
@@ -829,6 +836,18 @@ const Stats = {
   }
 };
 Stats.start();
+// Theme of each level, for popularity stats (and later, grouping). A level's own `theme` field wins.
+const THEMES = {
+  dutch: 'clog windmill stroopwafel cheese',
+  food: 'banana carrot cherry strawberry icecream apple cupcake cake tomato watermelon pineapple orange egg donut kiwi sushi avocado burger lollipop cookie icelolly pizza',
+  animals: 'fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer',
+  nature: 'tulip mushroom sun star planet sunflower moon rainbow shell',
+  winter: 'xmastree snowman',
+  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart'
+};
+const THEME_OF = {};
+Object.keys(THEMES).forEach(t => THEMES[t].split(' ').forEach(id => { THEME_OF[id] = t; }));
+function themeOf(lv) { return lv.theme || THEME_OF[lv.id] || 'other'; }
 
 // ================= engine adapter =================
 // Everything the UI needs from the engine goes through A, so the engine can change without touching the UI.
@@ -1039,6 +1058,7 @@ function doTap(i) {
   const res = tile && u >= 0 ? A.tap(prev, i) : null;
   if (!res) { Sfx.deny(); buzz(30); deny = performance.now(); kick(); return; }
   history.push(prev); state = res.state; view = A.view(state); hint = -1;
+  Stats.played(level);
   Sfx.pick(); buzz(12);
   const place = res.events.find(e => e.type === 'place'), si = u, now = performance.now();
   slotMap[place.slot] = u;
@@ -1215,7 +1235,7 @@ function hideOverlays() { ['ovStuck', 'ovWin', 'ovLevels'].forEach(id => $(id).c
 function showStuck() { Sfx.stuck(); buzz([20, 60, 20]); $('ovStuck').classList.remove('hidden'); }
 function showWin() {
   Store.data.done[level.id] = true; Store.save(); updateHud();
-  Stats.solved(level.id);
+  Stats.solved(level);
   Sfx.win(); buzz([30, 50, 30, 50, 60]);
   const pc = $('winPic'), g = pc.getContext('2d'), w = level.rows[0].length, h = level.rows.length, s = Math.floor(150 / Math.max(w, h));
   pc.width = w * s + 10; pc.height = h * s + 10; g.clearRect(0, 0, pc.width, pc.height);

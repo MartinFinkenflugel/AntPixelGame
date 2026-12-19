@@ -30,6 +30,10 @@ The game counts players and solved puzzles with [GoatCounter](https://www.goatco
 | `new-player` event | once per device, ever (an anonymous flag in localStorage) | players total |
 | `/` visit | every time the game opens | daily activity over time |
 | `solved` and `solved-<level>` events | every win | puzzles solved total, and which levels get solved |
+| `played-<level>` and `theme-played-<theme>` events | first move in a level, once per level per app open | which puzzles and themes are popular |
+| `theme-solved-<theme>` event | every win | solves per theme |
+
+Themes come from the `THEMES` map in `src/shell.html` (dutch, food, animals, nature, winter, things); a level's own `theme` field in `levels.js` overrides it.
 
 Nothing is sent from a local file, localhost or an automated browser. Counts made offline wait in a small queue and go out when the game is next online. The About panel shows the public totals (GoatCounter caches them for up to 4 hours); the full history is in the GoatCounter dashboard. The GoatCounter setting "Allow adding visitor counts on your website" must be on for the totals to show.
 
