@@ -64,6 +64,10 @@
   .info { max-width:340px; font-size:13px; line-height:1.4; text-align:left; }
   .info p { margin:0; align-self:stretch; }
   .info a { color:inherit; }
+  #toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 70px); transform:translate(-50%,-20px); opacity:0;
+    background:var(--ink); color:#fff; padding:10px 16px; border-radius:14px; font-size:15px; z-index:20; pointer-events:none;
+    transition:opacity .2s, transform .2s; max-width:90vw; text-align:center; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
+  #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
   .shake { animation:shake .3s; }
   @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
 </style>
@@ -71,7 +75,10 @@
 <body>
 <div id="app">
   <header>
+    <div style="display:flex;gap:10px">
     <button class="ib" id="bLevels" aria-label="Levels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <button class="ib" id="bShare" aria-label="Share with friends"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
+    </div>
     <div id="lvl"><span id="lvlEmoji"></span><span class="chk">✔</span></div>
     <div style="display:flex;gap:10px">
       <button class="ib" id="bDbg" aria-label="Debug: ant timing"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
@@ -87,6 +94,8 @@
     <button class="ib" id="bExtra" aria-label="Extra slot"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M19.5 2v7M16 5.5h7"/></svg></button>
   </footer>
 </div>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <div class="ov hidden" id="ovStuck"><div class="card">
   <div class="big">🐜💤</div>
@@ -615,6 +624,18 @@ function dbgShow() {
 $('bDbg').onclick = () => { dbgShow(); $('ovDbg').classList.remove('hidden'); };
 $('dClose').onclick = () => $('ovDbg').classList.add('hidden');
 $('dReset').onclick = () => { Object.assign(Dbg, DBG0); delete Store.data.dbg; Store.save(); dbgShow(); };
+// ---- share with friends: native share sheet, else copy the link ----
+const SHARE_URL = 'https://martinfinkenflugel.github.io/AntPixelGame/';
+let toastT = 0;
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2200); }
+async function share() {
+  Sfx.pick();
+  const data = { title: 'Ant Pixels', text: 'Help the ants eat the picture! 🐜 A free puzzle game with no ads.', url: SHARE_URL };
+  try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(SHARE_URL); toast('🔗 ✓'); return; } catch (e) {}
+  toast(SHARE_URL, 6000);   // last resort: show the link so it can be copied by hand
+}
+$('bShare').onclick = share;
 window.addEventListener('resize', () => { if (level) layout(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
