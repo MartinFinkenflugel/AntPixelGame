@@ -21,6 +21,18 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 | `src/shell.html` | UI, rendering, audio, storage |
 | `src/bake.js`, `src/build.py` | Build: bakes verified stacks and inlines everything into `index.html` |
 
+## Stats
+
+The game counts players and solved puzzles with [GoatCounter](https://www.goatcounter.com), a privacy-friendly counter: no cookies, no personal data, no third-party script. The site code is `Stats.code` in `src/shell.html` (`antpixelgame`). It sends:
+
+| Count | When | Used for |
+|---|---|---|
+| `new-player` event | once per device, ever (an anonymous flag in localStorage) | players total |
+| `/` visit | every time the game opens | daily activity over time |
+| `solved` and `solved-<level>` events | every win | puzzles solved total, and which levels get solved |
+
+Nothing is sent from a local file, localhost or an automated browser. Counts made offline wait in a small queue and go out when the game is next online. The About panel shows the public totals (GoatCounter caches them for up to 4 hours); the full history is in the GoatCounter dashboard. The GoatCounter setting "Allow adding visitor counts on your website" must be on for the totals to show.
+
 ## Build
 
 ```
