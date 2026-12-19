@@ -32,6 +32,11 @@ The game counts players and solved puzzles with [GoatCounter](https://www.goatco
 | `solved` and `solved-<level>` events | every win | puzzles solved total, and which levels get solved |
 | `played-<level>` and `theme-played-<theme>` events | first move in a level, once per level per app open | which puzzles and themes are popular |
 | `theme-solved-<theme>` event | every win | solves per theme |
+| `failed`, `failed-<level>`, `theme-failed-<theme>` | the player gets stuck; at most once per attempt | failure rate per puzzle |
+| `undo`, `undo-<level>`, `theme-undo-<theme>` | the player undoes; at most once per attempt | how often players need undo |
+| `restart` / `replay` (+ `-<level>`, `theme-…-<theme>`) | every restart; `replay` when replaying after a win | how often players restart |
+
+An attempt starts when a level is loaded or restarted.
 
 Themes come from the `THEMES` map in `src/shell.html` (dutch, food, animals, nature, winter, things); a level's own `theme` field in `levels.js` overrides it.
 

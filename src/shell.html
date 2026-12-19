@@ -214,6 +214,18 @@ const Stats = {
     this.playedNow[lv.id] = true;
     this.event('played-' + lv.id); this.event('theme-played-' + themeOf(lv));
   },
+  // per attempt (a level load or restart): a failure and an undo count at most once, so the numbers read as
+  // "attempts that got stuck" and "attempts where the player undid"; every restart counts
+  attempt: {},
+  newAttempt() { this.attempt = {}; },
+  once(kind, lv) {
+    if (this.attempt[kind]) return;
+    this.attempt[kind] = true;
+    this.event(kind); this.event(kind + '-' + lv.id); this.event('theme-' + kind + '-' + themeOf(lv));
+  },
+  failed(lv) { this.once('failed', lv); },
+  undid(lv) { this.once('undo', lv); },
+  restarted(lv, after) { const k = after || 'restart'; this.event(k); this.event(k + '-' + lv.id); this.event('theme-' + k + '-' + themeOf(lv)); },
   solved(lv) { this.event('solved'); this.event('solved-' + lv.id); this.event('theme-solved-' + themeOf(lv)); },
   // public totals for the About panel; the counter JSON is cached by GoatCounter for up to 4 hours
   totals() {
@@ -426,7 +438,7 @@ function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
   Store.data.last = levelIdx; Store.save();
   state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = [];
-  L = {}; syncVisual(); layout(); updateHud(); hideOverlays();
+  L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
 }
 
 function updateHud() {
@@ -627,7 +639,7 @@ function draw(now) {
 // ================= ui =================
 const $ = id => document.getElementById(id);
 function hideOverlays() { ['ovStuck', 'ovWin', 'ovLevels'].forEach(id => $(id).classList.add('hidden')); }
-function showStuck() { Sfx.stuck(); buzz([20, 60, 20]); $('ovStuck').classList.remove('hidden'); }
+function showStuck() { Stats.failed(level); Sfx.stuck(); buzz([20, 60, 20]); $('ovStuck').classList.remove('hidden'); }
 function showWin() {
   Store.data.done[level.id] = true; Store.save(); updateHud();
   Stats.solved(level);
@@ -662,11 +674,11 @@ function showLevels() {
 }
 function undo() {
   if (!history.length) return;
-  Sfx.undo(); buzz(10);
+  Sfx.undo(); buzz(10); Stats.undid(level);
   state = history.pop(); queue = []; hint = -1; animating = false;
   hideOverlays(); syncVisual(); updateHud();
 }
-function restart() { Sfx.undo(); loadLevel(levelIdx); }
+function restart(after) { Stats.restarted(level, typeof after === 'string' ? after : ''); Sfx.undo(); loadLevel(levelIdx); }
 function askHint() {
   const b = $('bHint'); b.classList.add('busy');
   setTimeout(() => {
@@ -701,7 +713,7 @@ $('ovLevels').addEventListener('click', e => { if (e.target.id === 'ovLevels') $
 $('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); updateHud(); Sfx.pick(); };
 $('bSpeed').onclick = () => { Store.data.fast = !Store.data.fast; Store.save(); updateHud(); Sfx.pick(); };
 $('bUndo').onclick = undo; $('sUndo').onclick = undo;
-$('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = restart;
+$('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = () => restart('replay');
 $('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra;
 $('wNext').onclick = () => { Sfx.pick(); loadLevel(levelIdx + 1); };
 $('wLevels').onclick = () => { $('ovWin').classList.add('hidden'); showLevels(); };
