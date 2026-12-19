@@ -231,7 +231,7 @@ const Stats = {
   totals() {
     if (!this.code || !/^https?:$/.test(location.protocol)) return Promise.reject();
     const get = p => fetch('https://' + this.code + '.goatcounter.com/counter/' + encodeURIComponent(p) + '.json', { credentials: 'omit' })
-      .then(r => r.ok ? r.json() : { count: '0' }).then(j => j.count || '0');
+      .then(r => r.ok ? r.json() : r.status === 404 ? { count: '0' } : Promise.reject(r.status)).then(j => j.count || '0');   // 404 = nothing counted yet; 403 = counter setting off: hide the line
     return Promise.all([get('new-player'), get('solved')]);
   }
 };
