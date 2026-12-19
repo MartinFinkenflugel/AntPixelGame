@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#f4ead8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ant Pixels">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Ant Pixels</title>
 <meta name="claude:search" content="A touch-friendly colour-sorting puzzle game where cute ants eat a pixel-art picture block by block. Tap coloured number tiles from the stacks into five slots, and each tile sends that many ants to carry away reachable blocks of its colour. Twenty levels of fruit, animals and Dutch things, with undo, hint and an extra slot, all free.">
 <style>
@@ -605,6 +610,10 @@ window.__ant = { get state() { return state; }, get view() { return view; }, tap
 if (!LEVELS.length) { document.body.innerHTML = '<div class="big" style="padding:40px;text-align:center">🐜❓</div>'; return; }
 loadLevel(levelIdx);
 })();
+// Offline cache: only on the hosted site (not when opened as a local file or inside a sandboxed preview).
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
 </script>
 </body>
 </html>
