@@ -27,3 +27,22 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 python3 src/build.py
 ```
 Needs Python 3 and Node.
+
+## License
+
+Ant Pixel Game is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (Creative Commons Attribution-NonCommercial 4.0 International). See [LICENSE](LICENSE) for the full text.
+
+You may copy, share and adapt the game, its code and its pixel art, as long as you:
+
+- **give credit**, link to the license, and say if you changed anything, and
+- **do not use it for commercial purposes.**
+
+Suggested credit line:
+
+> Based on [Ant Pixel Game](https://github.com/MartinFinkenflugel/AntPixelGame) by MartinFinkenflugel, licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+
+## Disclaimer
+
+This is an independent, non-commercial hobby project. It is not affiliated with, endorsed by or sponsored by any other game, company or brand. The pixel-art pictures are original drawings. Any resemblance to real people, brands, trademarks or copyrighted works is coincidental and unintentional. If you believe something here infringes your rights, please open an issue and it will be looked at and removed if appropriate.
+
+The game is provided "as is", without warranty of any kind, express or implied. In no event shall the author be liable for any claim, damages or other liability arising from the use of the game.
