@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f4ead8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ant Pixels</title>
+<meta name="claude:search" content="A touch-friendly colour-sorting puzzle game where cute ants eat a pixel-art picture block by block. Tap coloured number tiles from the stacks into five slots, and each tile sends that many ants to carry away reachable blocks of its colour. Twenty levels of fruit, animals and Dutch things, with undo, hint and an extra slot, all free.">
+<style>
+  :root { --bg:#f4ead8; --ink:#3b2a20; --btn:#fffaf0; --btnEdge:#d9c6a5; --accent:#ff8a3d; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden; overscroll-behavior:none;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; user-select:none; -webkit-user-select:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header,footer { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:8px 12px; }
+  header { justify-content:space-between; }
+  footer { justify-content:space-around; padding-bottom:12px; }
+  #cv { flex:1 1 auto; width:100%; min-height:0; display:block; touch-action:none; }
+  .ib { width:52px; height:52px; border-radius:16px; border:0; background:var(--btn); color:var(--ink);
+    box-shadow:0 4px 0 var(--btnEdge); display:grid; place-items:center; padding:0; cursor:pointer; position:relative;
+    transition:transform .08s; touch-action:manipulation; }
+  footer .ib { width:62px; height:62px; border-radius:20px; }
+  .ib:active { transform:translateY(3px); box-shadow:0 1px 0 var(--btnEdge); }
+  .ib svg { width:28px; height:28px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  footer .ib svg { width:32px; height:32px; }
+  .ib.on { background:#ffe2c7; box-shadow:0 4px 0 #f0a56b; }
+  .ib:disabled { opacity:.35; }
+  .ib.flash { animation:flash .5s 3; }
+  .ib.busy svg { animation:spin 1s linear infinite; }
+  @keyframes flash { 50% { background:#ffd0a6; transform:scale(1.12); } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #lvl { font-size:30px; line-height:1; display:flex; align-items:center; gap:6px; }
+  #lvl .chk { font-size:18px; color:#2e9e4f; visibility:hidden; }
+  #lvl.done .chk { visibility:visible; }
+  .ov { position:fixed; inset:0; background:rgba(59,42,32,.45); display:grid; place-items:center; z-index:10;
+    animation:fade .2s; padding:20px; }
+  .ov.hidden { display:none; }
+  @keyframes fade { from { opacity:0; } }
+  .card { background:var(--bg); border-radius:28px; padding:22px; box-shadow:0 10px 0 rgba(0,0,0,.15);
+    display:flex; flex-direction:column; align-items:center; gap:18px; max-width:92vw; animation:pop .25s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { from { transform:scale(.7); } }
+  .big { font-size:64px; line-height:1; }
+  .row { display:flex; gap:16px; }
+  .row .ib { width:76px; height:76px; border-radius:24px; }
+  .row .ib svg { width:38px; height:38px; }
+  .ib.go { background:var(--accent); color:#fff; box-shadow:0 5px 0 #c85f1c; }
+  #winPic { image-rendering:pixelated; border-radius:12px; background:#fffaf0; }
+  #lvGrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; max-height:70vh; overflow:auto; padding:4px 4px 10px; }
+  .lv { width:68px; height:68px; font-size:38px; border-radius:20px; }
+  .lv.cur { outline:3px solid var(--accent); }
+  .lv .tick { position:absolute; right:-6px; top:-6px; width:26px; height:26px; border-radius:50%; background:#2e9e4f; color:#fff;
+    display:grid; place-items:center; font-size:16px; font-weight:800; box-shadow:0 2px 0 #1e6e36; }
+  .shake { animation:shake .3s; }
+  @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="ib" id="bLevels" aria-label="Levels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <div id="lvl"><span id="lvlEmoji"></span><span class="chk">✔</span></div>
+    <div style="display:flex;gap:10px">
+      <button class="ib" id="bSpeed" aria-label="Fast ants"><svg viewBox="0 0 24 24"><path d="M3 6l8 6-8 6z"/><path d="M12 6l8 6-8 6z"/></svg></button>
+      <button class="ib" id="bMute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w1" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6" style="display:none"/></svg></button>
+    </div>
+  </header>
+  <canvas id="cv"></canvas>
+  <footer>
+    <button class="ib" id="bUndo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="ib" id="bRestart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    <button class="ib" id="bHint" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+    <button class="ib" id="bExtra" aria-label="Extra slot"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M19.5 2v7M16 5.5h7"/></svg></button>
+  </footer>
+</div>
+
+<div class="ov hidden" id="ovStuck"><div class="card">
+  <div class="big">🐜💤</div>
+  <div class="row">
+    <button class="ib go" id="sUndo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="ib" id="sRestart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+  </div>
+</div></div>
+
+<div class="ov hidden" id="ovWin"><div class="card">
+  <canvas id="winPic" width="160" height="160"></canvas>
+  <div class="big">🐜🎉</div>
+  <div class="row">
+    <button class="ib" id="wLevels" aria-label="Levels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <button class="ib" id="wReplay" aria-label="Play again"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    <button class="ib go" id="wNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z" fill="currentColor"/></svg></button>
+  </div>
+</div></div>
+
+<div class="ov hidden" id="ovLevels"><div class="card">
+  <div id="lvGrid"></div>
+  <button class="ib" id="lClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div></div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__LEVELS__*/
+</script>
+<script>
+(function () {
+'use strict';
+
+// ================= storage =================
+const Store = {
+  key: 'antpixels.v1',
+  data: { done: {}, mute: false, fast: false, extra: false, last: 0 },
+  load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
+};
+Store.load();
+
+// ================= engine adapter =================
+// Everything the UI needs from the engine goes through A, so the engine can change without touching the UI.
+const ENG = window.AntEngine;
+const LEVELS = window.LEVELS || [];
+const A = {
+  newGame(level, nSlots) { return ENG.createState(Object.assign({}, level, { grid: level.rows }), level.stacks, { slots: nSlots }); },
+  tap(s, i) { return ENG.legalMoves(s).indexOf(i) < 0 ? null : ENG.applyMove(s, i); },   // {state, events}
+  status(s) { const z = ENG.status(s); return z === 'playing' ? 'play' : z; },
+  hint(s) { return ENG.hint(s); },
+  setSlots(s, n) { return ENG.setSlotCount(s, n); },
+  // normalised view: {w,h,cells:[colourKey|null] flat, stacks:[[{c,n}]] top=last, slots:[{c,n}|null] n = hungry ants}
+  view(s) {
+    const v = ENG.view(s);
+    return { w: v.w, h: v.h, cells: [].concat.apply([], v.cells),
+      stacks: v.stacks.map(st => st.slice().reverse().map(t => ({ c: t.color, n: t.count }))),
+      slots: v.slots.map(t => t && { c: t.color, n: t.left }) };
+  }
+};
+
+// ================= audio =================
+const Sfx = {
+  ctx: null, out: null, noise: null, lastChomp: 0,
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try {
+      const c = this.ctx = new AC();
+      this.out = c.createGain(); this.out.gain.value = 0.55; this.out.connect(c.destination);
+      const len = (c.sampleRate * 0.3) | 0, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = b;
+    } catch (e) { this.ctx = null; }
+  },
+  on() { return this.ctx && !Store.data.mute; },
+  env(g, t, peak, a, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); },
+  tone(f, f2, dur, type, vol, at) {
+    if (!this.on()) return;
+    const c = this.ctx, t = c.currentTime + (at || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    this.env(g, t, vol || 0.2, 0.008, dur); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.05);
+  },
+  chomp() {
+    if (!this.on()) return;
+    const c = this.ctx, t = c.currentTime;
+    if (t - this.lastChomp < 0.04) return; this.lastChomp = t;
+    const p = 0.8 + Math.random() * 0.45;
+    for (let k = 0; k < 2; k++) {           // two quick crunchy bites
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), st = t + k * 0.06;
+      s.buffer = this.noise; s.playbackRate.value = p;
+      f.type = 'bandpass'; f.frequency.value = (1300 + Math.random() * 1200) * p; f.Q.value = 1.4;
+      this.env(g, st, 0.55, 0.004, 0.05);
+      s.connect(f); f.connect(g); g.connect(this.out); s.start(st, Math.random() * 0.2, 0.08);
+    }
+    this.tone(380 * p, 160 * p, 0.09, 'triangle', 0.16);   // little "nom"
+  },
+  pick() { this.tone(520, 880, 0.08, 'sine', 0.22); },
+  land() { this.tone(300, 220, 0.06, 'triangle', 0.18); },
+  deny() { this.tone(170, 120, 0.14, 'square', 0.06); },
+  undo() { this.tone(700, 420, 0.09, 'sine', 0.16); },
+  hint() { [880, 1175].forEach((f, i) => this.tone(f, 0, 0.12, 'sine', 0.14, i * 0.09)); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0, 0.22, 'triangle', 0.2, i * 0.1)); },
+  stuck() { [392, 330, 262].forEach((f, i) => this.tone(f, f * 0.97, 0.22, 'sine', 0.14, i * 0.16)); }
+};
+function buzz(p) { if (!Store.data.mute && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} }
+
+// ================= colour helpers =================
+function rgb(hex) { hex = hex.replace('#', ''); if (hex.length === 3) hex = hex.replace(/./g, '$&$&'); const n = parseInt(hex, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mix(hex, to, k) { const a = rgb(hex), b = to === 'w' ? [255, 255, 255] : [0, 0, 0]; return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',') + ')'; }
+function lum(hex) { const [r, g, b] = rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
+
+// ================= render =================
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, L = {};           // L = layout
+let sprites = {};
+
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+function drawCube(c, x, y, s, hex) {           // chunky shaded block
+  const b = Math.max(1, s * 0.17);
+  c.fillStyle = mix(hex, 'k', 0.38); c.fillRect(x, y, s, s);
+  c.fillStyle = mix(hex, 'w', 0.42);
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x + s, y); c.lineTo(x + s - b, y + b); c.lineTo(x + b, y + s - b); c.lineTo(x, y + s); c.closePath(); c.fill();
+  c.fillStyle = mix(hex, 'k', 0.18);
+  c.beginPath(); c.moveTo(x + s, y); c.lineTo(x + s, y + s); c.lineTo(x, y + s); c.lineTo(x + b, y + s - b); c.lineTo(x + s - b, y + b); c.closePath(); c.fill();
+  const g = c.createLinearGradient(x, y, x + s, y + s); g.addColorStop(0, mix(hex, 'w', 0.1)); g.addColorStop(1, hex);
+  c.fillStyle = g; c.fillRect(x + b, y + b, s - 2 * b, s - 2 * b);
+  c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(x + b * 1.4, y + b * 1.4, Math.max(1, b * 0.9), Math.max(1, b * 0.9));
+}
+
+function buildSprites() {
+  sprites = {};
+  const pal = level.palette, px = Math.max(2, Math.round(L.cell * dpr));
+  for (const k in pal) {
+    const o = document.createElement('canvas'); o.width = o.height = px;
+    drawCube(o.getContext('2d'), 0, 0, px, pal[k]); sprites[k] = o;
+  }
+}
+
+function layout() {
+  const r = cv.getBoundingClientRect();
+  W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const v = view, pad = 12, ns = v.slots.length, nk = v.stacks.length;
+  const stacksH = Math.min(H * 0.27, 190), slotsH = Math.min(H * 0.12, 82);
+  const boardH = H - stacksH - slotsH - pad;
+  const cell = Math.max(3, Math.floor(Math.min((W - pad * 2 - 16) / v.w, (boardH - 16) / v.h)));
+  const bw = cell * v.w, bh = cell * v.h;
+  const slot = Math.floor(Math.min(64, (W - pad * 2) / ns - 8, slotsH - 14));
+  const sgap = Math.min(10, ((W - pad * 2) - slot * ns) / (ns + 1));
+  const colW = (W - pad * 2) / nk, tile = Math.floor(Math.min(colW * 0.7, 84, stacksH * 0.5));
+  L = { pad, cell, bx: Math.round((W - bw) / 2), by: Math.round(pad + (boardH - bh) / 2), bw, bh,
+    slot, sgap, sy: Math.round(pad + boardH + (slotsH - slot) / 2), sx0: (W - (slot * ns + sgap * (ns - 1))) / 2,
+    colW, tile, ky: Math.round(H - stacksH + 6), stacksTop: H - stacksH - 4, ns, nk };
+  buildSprites(); kick();
+}
+function slotXY(i) { return [L.sx0 + i * (L.slot + L.sgap) + L.slot / 2, L.sy + L.slot / 2]; }
+function stackXY(i) { return [L.pad + L.colW * (i + 0.5), L.ky + L.tile / 2]; }
+function cellXY(i) { return [L.bx + (i % view.w + 0.5) * L.cell, L.by + (((i / view.w) | 0) + 0.5) * L.cell]; }
+
+function drawTile(c, cx, cy, s, t, alpha, scale) {   // a tap-able tile: chunky key with ant count
+  if (!t) return;
+  scale = scale == null ? 1 : scale; if (scale <= 0.01) return;
+  const hex = level.palette[t.c] || '#999', w = s * scale, x = cx - w / 2, y = cy - w / 2, r = w * 0.22, e = Math.max(2, w * 0.09);
+  c.save(); c.globalAlpha = alpha == null ? 1 : alpha;
+  c.fillStyle = 'rgba(0,0,0,.13)'; rr(c, x + 2, y + e + 3, w - 4, w, r); c.fill();
+  c.fillStyle = mix(hex, 'k', 0.32); rr(c, x, y + e, w, w - e, r); c.fill();
+  const g = c.createLinearGradient(x, y, x, y + w); g.addColorStop(0, mix(hex, 'w', 0.25)); g.addColorStop(1, hex);
+  c.fillStyle = g; rr(c, x, y, w, w - e, r); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.35)'; rr(c, x + w * 0.14, y + w * 0.09, w * 0.42, w * 0.12, w * 0.06); c.fill();
+  if (t.n > 0) {
+    const fs = Math.round(w * (t.n >= 10 ? 0.42 : 0.5));
+    c.font = '900 ' + fs + 'px system-ui,-apple-system,Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = Math.max(2, fs * 0.2); c.strokeStyle = 'rgba(40,25,15,.75)';
+    c.strokeText(t.n, cx, y + (w - e) / 2 + 1); c.fillStyle = '#fff'; c.fillText(t.n, cx, y + (w - e) / 2 + 1);
+  }
+  c.restore();
+}
+
+function drawAnt(c, x, y, ang, s, ph, carry) {       // cute top-down ant facing `ang`
+  c.save(); c.translate(x, y); c.rotate(ang);
+  const body = '#3b2a20', hi = '#6b4a36';
+  c.strokeStyle = body; c.lineWidth = Math.max(1, s * 0.07); c.lineCap = 'round';
+  for (let k = -1; k <= 1; k++) for (const side of [-1, 1]) {   // legs
+    const sw = Math.sin(ph + k * 2.1 + (side > 0 ? Math.PI : 0)) * s * 0.12;
+    c.beginPath(); c.moveTo(k * s * 0.12, 0); c.lineTo(k * s * 0.18 + sw, side * s * 0.28); c.lineTo(k * s * 0.3 + sw, side * s * 0.42); c.stroke();
+  }
+  c.beginPath(); c.moveTo(s * 0.55, -s * 0.08); c.quadraticCurveTo(s * 0.78, -s * 0.3, s * 0.88, -s * 0.18);   // antennae
+  c.moveTo(s * 0.55, s * 0.08); c.quadraticCurveTo(s * 0.78, s * 0.3, s * 0.88, s * 0.18); c.stroke();
+  c.fillStyle = body;
+  c.beginPath(); c.ellipse(-s * 0.42, 0, s * 0.3, s * 0.24, 0, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(0, 0, s * 0.16, s * 0.13, 0, 0, 7); c.fill();
+  c.beginPath(); c.arc(s * 0.4, 0, s * 0.23, 0, 7); c.fill();
+  c.fillStyle = hi; c.beginPath(); c.ellipse(-s * 0.48, -s * 0.09, s * 0.11, s * 0.06, 0, 0, 7); c.fill();
+  for (const side of [-1, 1]) {                               // big eyes
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(s * 0.48, side * s * 0.11, s * 0.1, 0, 7); c.fill();
+    c.fillStyle = '#111'; c.beginPath(); c.arc(s * 0.52, side * s * 0.11, s * 0.05, 0, 7); c.fill();
+  }
+  if (carry) { const b = s * 0.42; drawCube(c, s * 0.25 - b / 2, -b / 2, b, level.palette[carry] || '#999'); }
+  c.restore();
+}
+
+// ================= game state =================
+let levelIdx = Math.min(Store.data.last | 0, Math.max(0, LEVELS.length - 1));
+let level, state, view, history = [];
+let vcells = [], vslots = [], ants = [], crumbs = [], flies = [], confetti = [], queue = [];
+let hint = -1, deny = 0, overlayAt = 0, animating = false;
+const speed = () => (Store.data.fast ? 2.6 : 1);
+const nSlots = () => (Store.data.extra ? 6 : 5);
+
+function syncVisual() {
+  view = A.view(state);
+  vcells = view.cells.slice();
+  vslots = view.slots.map(t => t && { c: t.c, n: t.n });
+  ants = []; flies = []; crumbs = [];
+  if (!L.ns || L.ns !== view.slots.length || L.nk !== view.stacks.length) layout(); else kick();
+}
+
+function loadLevel(i) {
+  levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
+  Store.data.last = levelIdx; Store.save();
+  state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = [];
+  L = {}; syncVisual(); layout(); updateHud(); hideOverlays();
+}
+
+function updateHud() {
+  document.getElementById('lvlEmoji').textContent = level.emoji || '🐜';
+  document.getElementById('lvl').classList.toggle('done', !!Store.data.done[level.id]);
+  document.getElementById('bUndo').disabled = !history.length;
+  document.getElementById('bSpeed').classList.toggle('on', !!Store.data.fast);
+  document.getElementById('bExtra').classList.toggle('on', !!Store.data.extra);
+  const m = document.getElementById('bMute');
+  m.classList.toggle('on', !Store.data.mute);
+  m.querySelector('.x').style.display = Store.data.mute ? '' : 'none';
+  m.querySelectorAll('.w1,.w2').forEach(p => p.style.display = Store.data.mute ? 'none' : '');
+}
+
+function doTap(i) {
+  const prev = state, pv = view, tile = pv.stacks[i] && pv.stacks[i][pv.stacks[i].length - 1];
+  const res = tile ? A.tap(prev, i) : null;
+  if (!res) { Sfx.deny(); buzz(30); deny = performance.now(); kick(); return; }
+  history.push(prev); state = res.state; view = A.view(state); hint = -1;
+  Sfx.pick(); buzz(12);
+  const place = res.events.find(e => e.type === 'place'), si = place.slot, now = performance.now();
+  const v = { c: place.color, n: place.count, arriving: true };
+  vslots[si] = v;
+  const [fx, fy] = stackXY(i), [tx, ty] = slotXY(si);
+  flies.push({ t0: now, dur: 200, fx, fy, tx, ty, tile: { c: tile.c, n: tile.n }, slot: v });
+  // one ant per 'eat' event, leaving from its slot, staggered per slot in eat order
+  const sp = speed(), start = now + 200 / sp, perSlot = {};
+  let seq = 0;
+  for (const e of res.events) {
+    if (e.type !== 'eat' || !vslots[e.slot]) continue;
+    const j = perSlot[e.slot] = (perSlot[e.slot] || 0) + 1;
+    spawnAnt(e.slot, vslots[e.slot], e.r * pv.w + e.c, start + ((j - 1) * 75 + seq++ * 12) / sp);
+  }
+  animating = true; kick();
+}
+
+function spawnAnt(k, slot, cellIdx, at) {
+  const [sx, sy] = slotXY(k), [tx, ty] = cellXY(cellIdx);
+  ants.push({ slot, k, cellIdx, c: vcells[cellIdx], at, phase: 0, x: sx, y: sy, tx, ty, path: [],
+    ang: -Math.PI / 2, ph: Math.random() * 6, t: 0 });
+}
+
+// ---- ant paths: walk on open cells and on a ring of cells just outside the picture, never through blocks ----
+// grid with a 1-cell ring: g = (y+1)*(w+2) + (x+1)
+function ringXY(g) { const w2 = view.w + 2, gx = g % w2 - 1, gy = ((g / w2) | 0) - 1; return [L.bx + (gx + 0.5) * L.cell, L.by + (gy + 0.5) * L.cell]; }
+function bfs(starts, isGoal, open) {
+  const w2 = view.w + 2, h2 = view.h + 2, prev = new Int32Array(w2 * h2).fill(-2), q = [];
+  for (const g of starts) { prev[g] = -1; q.push(g); }
+  for (let qi = 0; qi < q.length; qi++) {
+    const g = q[qi];
+    if (isGoal(g)) { const out = []; for (let x = g; x >= 0; x = prev[x]) out.push(x); return out.reverse(); }
+    const gx = g % w2, gy = (g / w2) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = gx + dx, ny = gy + dy; if (nx < 0 || ny < 0 || nx >= w2 || ny >= h2) continue;
+      const n = ny * w2 + nx; if (prev[n] !== -2) continue;
+      if (!open(n) && !isGoal(n)) continue;
+      if (dx && dy && (!open(gy * w2 + nx) || !open(ny * w2 + gx))) continue;   // no squeezing past block corners
+      prev[n] = g; q.push(n);
+    }
+  }
+  return null;
+}
+function openFn(strict) {
+  const w = view.w, h = view.h, lc = view.cells;
+  return g => { const w2 = w + 2, x = g % w2 - 1, y = ((g / w2) | 0) - 1;
+    if (x < 0 || y < 0 || x >= w || y >= h) return true;
+    const i = y * w + x; return vcells[i] == null || (!strict && lc[i] == null); };
+}
+function cellToG(i) { return (((i / view.w) | 0) + 1) * (view.w + 2) + i % view.w + 1; }
+function pathIn(a) {     // from the slot, enter the ring below the board, walk to the block
+  const [sx] = slotXY(a.k), w2 = view.w + 2, gx = Math.max(0, Math.min(w2 - 1, Math.round((sx - L.bx) / L.cell - 0.5) + 1));
+  const start = (view.h + 1) * w2 + gx, goal = cellToG(a.cellIdx), isGoal = g => g === goal;
+  const p = bfs([start], isGoal, openFn(true)) || bfs([start], isGoal, openFn(false));
+  a.path = p ? p.map(ringXY) : []; a.path.push([a.tx, a.ty]);
+}
+function pathOut(a) {    // carry the block back out to the ring, then off the nearest side
+  const w2 = view.w + 2, h2 = view.h + 2, onRing = g => { const x = g % w2, y = (g / w2) | 0; return x === 0 || y === 0 || x === w2 - 1 || y === h2 - 1; };
+  const st = [cellToG(a.cellIdx)], p = bfs(st, onRing, openFn(true)) || bfs(st, onRing, openFn(false));
+  a.path = p ? p.slice(1).map(ringXY) : [];
+  const last = a.path.length ? a.path[a.path.length - 1] : [a.tx, a.ty];
+  a.path.push([last[0] < W / 2 ? -30 : W + 30, last[1] + (Math.random() - 0.5) * 20]);
+}
+
+function finishTurn() {
+  animating = false;
+  vcells = view.cells.slice();
+  vslots = view.slots.map(t => t && { c: t.c, n: t.n });
+  updateHud();
+  const st = A.status(state);
+  if (st === 'won') { setTimeout(showWin, 350); return; }
+  if (st === 'stuck') { setTimeout(() => { if (A.status(state) === 'stuck' && !animating) showStuck(); }, 450); return; }
+}
+
+// ================= main loop =================
+let raf = 0, last = 0;
+function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+function frame(now) {
+  raf = 0;
+  const dt = Math.min(50, now - last) * speed(); last = now;
+  update(now, dt); draw(now);
+  if (ants.length || crumbs.length || flies.length || confetti.length || hint >= 0 || now - deny < 400 || animating) raf = requestAnimationFrame(frame);
+}
+
+function update(now, dt) {
+  const v = Math.max(260, H * 0.75) / 1000;   // px per ms
+  for (const f of flies) if (now - f.t0 >= f.dur / speed() && f.slot.arriving) { f.slot.arriving = false; Sfx.land(); }
+  flies = flies.filter(f => now - f.t0 < f.dur / speed());
+  for (const a of ants) {
+    if (a.phase === 0) { if (now >= a.at) { a.phase = 1; a.slot.n = Math.max(0, a.slot.n - 1); if (!a.slot.n) a.slot.pop = now; pathIn(a); } else continue; }
+    a.ph += dt * 0.035;
+    if (a.phase === 1 || a.phase === 3) {
+      let step = v * dt;
+      while (step > 0 && a.path.length) {
+        const [gx, gy] = a.path[0], dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy);
+        if (d > 0.01) { const ta = Math.atan2(dy, dx); let da = ta - a.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); a.ang += da * Math.min(1, dt * 0.02); }
+        if (d <= step) { a.x = gx; a.y = gy; step -= d; a.path.shift(); }
+        else { a.x += dx / d * step; a.y += dy / d * step; step = 0; }
+      }
+      if (!a.path.length) { if (a.phase === 1) { a.phase = 2; a.t = 0; } else a.dead = true; }
+    } else if (a.phase === 2) {
+      a.t += dt;
+      if (a.t > 170) {
+        vcells[a.cellIdx] = null; a.phase = 3; a.carry = a.c; Sfx.chomp(); pathOut(a);
+        for (let k = 0; k < 6; k++) crumbs.push({ x: a.tx, y: a.ty, vx: (Math.random() - 0.5) * 0.25, vy: -Math.random() * 0.25, life: 450, c: a.c, s: L.cell * (0.15 + Math.random() * 0.15) });
+      }
+    }
+  }
+  ants = ants.filter(a => !a.dead);
+  for (const p of crumbs) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.0009 * dt; p.life -= dt; }
+  crumbs = crumbs.filter(p => p.life > 0);
+  for (const p of confetti) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.0006 * dt; p.r += p.vr * dt; p.life -= dt; }
+  confetti = confetti.filter(p => p.life > 0 && p.y < H + 20);
+  if (animating && !flies.length && ants.every(a => a.phase >= 3)) finishTurn();
+}
+
+function draw(now) {
+  const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  // board plate
+  c.fillStyle = '#e9dcc3'; rr(c, L.bx - 10, L.by - 10, L.bw + 20, L.bh + 20, 18); c.fill();
+  c.fillStyle = '#efe4cf'; rr(c, L.bx - 6, L.by - 6, L.bw + 12, L.bh + 12, 14); c.fill();
+  const cs = L.cell;
+  for (let i = 0; i < vcells.length; i++) {
+    const k = vcells[i]; if (k == null) continue;
+    let x = L.bx + (i % view.w) * cs, y = L.by + ((i / view.w) | 0) * cs, s = cs;
+    const eater = ants.find(a => a.phase === 2 && a.cellIdx === i);
+    if (eater) { const q = 1 - eater.t / 170 * 0.45; const o = (1 - q) * cs / 2; x += o + Math.sin(eater.t * 0.2) * 1; y += o; s = cs * q; }
+    if (sprites[k]) c.drawImage(sprites[k], x, y, s, s);
+  }
+  // slots
+  const dshake = now - deny < 300 ? Math.sin((now - deny) * 0.08) * 6 : 0;
+  for (let i = 0; i < L.ns; i++) {
+    const [x, y] = slotXY(i), s = L.slot;
+    c.fillStyle = 'rgba(120,90,60,.16)'; rr(c, x - s / 2 + dshake, y - s / 2, s, s, s * 0.24); c.fill();
+    const t = vslots[i];
+    if (t && !t.arriving) {
+      let sc = 1;
+      if (t.pop) sc = Math.max(0, 1 - (now - t.pop) / 220 * speed());
+      drawTile(c, x + dshake, y, s * 0.92, t, 1, sc);
+    }
+  }
+  // stacks: top tile + peek of the next one + depth layers
+  for (let i = 0; i < L.nk; i++) {
+    const st = view.stacks[i], [x, y] = stackXY(i), s = L.tile;
+    if (!st.length) { c.fillStyle = 'rgba(120,90,60,.12)'; rr(c, x - s / 2, y - s / 2, s, s, s * 0.22); c.fill(); continue; }
+    const more = Math.min(st.length - 2, 3);
+    for (let k = more; k >= 1; k--) { c.fillStyle = 'rgba(120,90,60,' + (0.12 + 0.05 * k) + ')'; rr(c, x - s * 0.3, y + s * 0.62 + s * 0.3 + k * 5, s * 0.6, 5, 2.5); c.fill(); }
+    if (st.length > 1) drawTile(c, x, y + s * 0.62, s * 0.62, st[st.length - 2], 0.75);
+    if (hint === i) {
+      const b = Math.sin(now * 0.008) * 5;
+      c.save(); c.shadowColor = '#ffb100'; c.shadowBlur = 22; c.fillStyle = 'rgba(255,200,60,.5)'; rr(c, x - s / 2 - 6, y - s / 2 - 6, s + 12, s + 12, s * 0.28); c.fill(); c.restore();
+      c.fillStyle = '#ff8a3d'; c.beginPath(); c.moveTo(x - 12, y - s / 2 - 22 + b); c.lineTo(x + 12, y - s / 2 - 22 + b); c.lineTo(x, y - s / 2 - 8 + b); c.closePath(); c.fill();
+    }
+    drawTile(c, x, y, s, st[st.length - 1], 1);
+  }
+  for (const f of flies) {
+    const k = Math.min(1, (now - f.t0) / (f.dur / speed())), e = 1 - (1 - k) * (1 - k);
+    drawTile(c, f.fx + (f.tx - f.fx) * e, f.fy + (f.ty - f.fy) * e - Math.sin(k * Math.PI) * 30, L.tile + (L.slot * 0.92 - L.tile) * e, f.tile, 1);
+  }
+  for (const p of crumbs) { c.globalAlpha = Math.max(0, p.life / 450); c.fillStyle = level.palette[p.c] || '#999'; c.fillRect(p.x, p.y, p.s, p.s); }
+  c.globalAlpha = 1;
+  const as = Math.min(24, Math.max(13, cs * 0.95));
+  for (const a of ants) if (a.phase > 0) drawAnt(c, a.x, a.y, a.ang + (a.phase === 2 ? Math.sin(a.t * 0.05) * 0.25 : 0), as, a.ph, a.carry);
+  for (const p of confetti) { c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); c.restore(); }
+}
+
+// ================= ui =================
+const $ = id => document.getElementById(id);
+function hideOverlays() { ['ovStuck', 'ovWin', 'ovLevels'].forEach(id => $(id).classList.add('hidden')); }
+function showStuck() { Sfx.stuck(); buzz([20, 60, 20]); $('ovStuck').classList.remove('hidden'); }
+function showWin() {
+  Store.data.done[level.id] = true; Store.save(); updateHud();
+  Sfx.win(); buzz([30, 50, 30, 50, 60]);
+  const pc = $('winPic'), g = pc.getContext('2d'), w = level.rows[0].length, h = level.rows.length, s = Math.floor(150 / Math.max(w, h));
+  pc.width = w * s + 10; pc.height = h * s + 10; g.clearRect(0, 0, pc.width, pc.height);
+  level.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && level.palette[ch]) drawCube(g, 5 + x * s, 5 + y * s, s, level.palette[ch]); }));
+  const cols = Object.values(level.palette).concat(['#ff8a3d', '#ffd54f', '#4fc3f7']);
+  for (let k = 0; k < 90; k++) confetti.push({ x: W / 2, y: H * 0.35, vx: (Math.random() - 0.5) * 0.9, vy: -0.3 - Math.random() * 0.5, r: 0, vr: (Math.random() - 0.5) * 0.02, s: 8 + Math.random() * 6, c: cols[k % cols.length], life: 2600 });
+  kick();
+  $('ovWin').classList.remove('hidden');
+}
+function showLevels() {
+  const g = $('lvGrid'); g.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button');
+    b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
+    b.textContent = lv.emoji || '🐜';
+    if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
+    b.onclick = () => { Sfx.pick(); loadLevel(i); };
+    g.appendChild(b);
+  });
+  $('ovLevels').classList.remove('hidden');
+  const cur = g.children[levelIdx]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+}
+function undo() {
+  if (!history.length) return;
+  Sfx.undo(); buzz(10);
+  state = history.pop(); queue = []; hint = -1; animating = false;
+  hideOverlays(); syncVisual(); updateHud();
+}
+function restart() { Sfx.undo(); loadLevel(levelIdx); }
+function askHint() {
+  const b = $('bHint'); b.classList.add('busy');
+  setTimeout(() => {
+    let h = -1; try { h = A.hint(state); } catch (e) {}
+    b.classList.remove('busy');
+    if (h >= 0) { hint = h; Sfx.hint(); kick(); }
+    else { Sfx.deny(); const u = $('bUndo'); u.classList.remove('flash'); void u.offsetWidth; u.classList.add('flash'); }
+  }, 30);
+}
+function toggleExtra() {
+  const want = Store.data.extra ? 5 : 6;
+  if (animating) return;
+  const n = A.setSlots(state, want);
+  if (!n) { Sfx.deny(); const b = $('bExtra'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+  Store.data.extra = !Store.data.extra; Store.save();
+  history.push(state); state = n; Sfx.land(); syncVisual(); updateHud();
+  const st = A.status(state); if (st === 'won') showWin();
+}
+
+cv.addEventListener('pointerdown', e => {
+  Sfx.unlock();
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (y < L.stacksTop) return;
+  const i = Math.floor((x - L.pad) / L.colW);
+  if (i < 0 || i >= L.nk) return;
+  if (!$('ovStuck').classList.contains('hidden') || !$('ovWin').classList.contains('hidden')) return;
+  doTap(i);
+});
+document.addEventListener('pointerdown', () => Sfx.unlock(), { capture: true });
+$('bLevels').onclick = showLevels; $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
+$('ovLevels').addEventListener('click', e => { if (e.target.id === 'ovLevels') $('ovLevels').classList.add('hidden'); });
+$('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); updateHud(); Sfx.pick(); };
+$('bSpeed').onclick = () => { Store.data.fast = !Store.data.fast; Store.save(); updateHud(); Sfx.pick(); };
+$('bUndo').onclick = undo; $('sUndo').onclick = undo;
+$('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = restart;
+$('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra;
+$('wNext').onclick = () => { Sfx.pick(); loadLevel(levelIdx + 1); };
+$('wLevels').onclick = () => { $('ovWin').classList.add('hidden'); showLevels(); };
+window.addEventListener('resize', () => { if (level) layout(); });
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// test hook for automated checks
+window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, A, L: () => L };
+
+if (!LEVELS.length) { document.body.innerHTML = '<div class="big" style="padding:40px;text-align:center">🐜❓</div>'; return; }
+loadLevel(levelIdx);
+})();
+</script>
+</body>
+</html>
