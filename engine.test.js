@@ -211,4 +211,13 @@ test('tile cap is 10% of blocks for big pictures, 20 for small', function () {
   assert.ok(E.createState(big, [['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90']]));
 });
 
+test('lowest tile sends its ants first', function () {
+  var g = E.createGame({ grid: ['bbbbb', 'brrrb', 'bbbbb'], palette: PAL, stacks: [['r2'], ['r1'], ['b12']] });
+  g.tap(0); g.tap(1);                       // both red tiles wait: the red blocks are walled in
+  var reds = g.tap(2).filter(function (e) { return e.type === 'eat' && e.color === 'r'; });
+  assert.strictEqual(reds.length, 3);
+  assert.strictEqual(reds[0].slot, 1);      // the 1 eats before the 2 that was placed earlier
+  assert.strictEqual(g.status(), 'won');
+});
+
 console.log('\n' + passed + ' tests passed' + (process.exitCode ? ', some FAILED' : ''));

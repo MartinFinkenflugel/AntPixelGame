@@ -27,7 +27,8 @@
  *   - Tapping a stack moves its top tile into the first free slot (5 slots,
  *     6 with the extra-slot toggle). Its ants then eat reachable blocks of
  *     their colour, one block per ant.
- *   - Resolution: slots are served in arrival order; each tile eats as many
+ *   - Resolution: slots are served lowest number first (fewest ants still
+ *     hungry; ties in arrival order); each tile eats as many
  *     blocks as it can, then the next tile eats; this repeats until nothing
  *     changes (eating one colour can expose blocks for a waiting tile).
  *     A tile whose ants have all eaten leaves its slot (slot becomes null;
@@ -308,7 +309,8 @@
       progress = false;
       var order = [];
       for (var k = 0; k < s.slots.length; k++) if (s.slots[k]) order.push(k);
-      order.sort(function (a, b) { return s.slots[a].seq - s.slots[b].seq; });
+      // lowest number first (fewest hungry ants), so small tiles clear their slot first; ties by arrival
+      order.sort(function (a, b) { return s.slots[a].left - s.slots[b].left || s.slots[a].seq - s.slots[b].seq; });
       for (var o = 0; o < order.length; o++) {
         var si = order[o], sl = s.slots[si], tile = s.tiles[sl.tile];
         while (sl.left > 0) {
