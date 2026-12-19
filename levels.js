@@ -2119,10 +2119,10 @@ const LEVELS = [
     stacks: [["y55", "g4", "g1", "r29", "y29", "r3", "o40", "o4", "o1"], ["y51", "g3", "g1", "y33", "r16", "r1", "y1", "o4", "o1"], ["r40", "g1", "g1", "y33", "y21", "c34", "c17", "o1"], ["g4", "g1", "y40", "c55", "r7", "y9", "c6", "o1"]],
     hard: { score: 300, randomFail: 100, greedyWins: false, lookaheadWins: false },
   },
-  // Russian Blue cat (added on request): measured hardness 300, the maximum, so it goes last.
+  // Charlotte, a Russian Blue cat with soft yellow eyes (added on request): measured hardness 300, the maximum, so it goes last.
   {
-    id: "russianblue", name: "Russian Blue cat", emoji: "🐈", pack: 2,
-    palette: {k: "#2f3a48", b: "#7f93a8", d: "#5f7287", l: "#b4c3d2", g: "#4cbb5a", p: "#c98aa0"},
+    id: "charlotte", name: "Charlotte", emoji: "🐈", pack: 2,
+    palette: {k: "#2f3a48", b: "#7f93a8", d: "#5f7287", l: "#b4c3d2", g: "#f2d675", p: "#c98aa0"},
     rows: [
       "..kk..........................kk..",
       "..kk..........................kk..",
