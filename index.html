@@ -958,13 +958,14 @@ const nSlots = () => (Store.data.extra ? 6 : 5);
 
 // The engine frees a slot the moment its ants have all picked a block; on screen a tile stays in its slot
 // until every ant has walked out. slotMap[engineSlot] = screen slot, so parallel taps fill separate slots.
-let slotMap = [];
+let slotMap = [], lastAnt = {};   // lastAnt[screenSlot] = newest ant queued in that slot
 const vfree = t => !t || (t.n <= 0 && !t.arriving);
 function syncVisual() {
   view = A.view(state);
   vcells = view.cells.slice();
   vslots = view.slots.map(t => t && { c: t.c, n: t.n });
   slotMap = view.slots.map((_, e) => e);
+  lastAnt = {};
   ants = []; flies = []; crumbs = [];
   if (!L.ns || L.ns !== view.slots.length || L.nk !== view.stacks.length) layout(); else kick();
 }
@@ -1002,21 +1003,25 @@ function doTap(i) {
   const [fx, fy] = stackXY(i), [tx, ty] = slotXY(si);
   flies.push({ t0: now, dur: 200, fx, fy, tx, ty, tile: { c: tile.c, n: tile.n }, slot: v });
   // one ant per 'eat' event, leaving from its slot, staggered per slot in eat order
-  const sp = speed(), start = now + 200 / sp, perSlot = {};
+  const sp = speed(), start = now + 200 / sp;
   let seq = 0;
   for (const e of res.events) {
     if (e.type !== 'eat') continue;
     const k = slotMap[e.slot]; if (!vslots[k]) continue;
-    const j = perSlot[k] = (perSlot[k] || 0) + 1;
-    spawnAnt(k, vslots[k], e.r * pv.w + e.c, start + ((j - 1) * Dbg.gap + seq++ * 12) / sp);
+    spawnAnt(k, vslots[k], e.r * pv.w + e.c, start + seq++ * 12 / sp);
   }
   animating = true; kick();
 }
 
+function openNow(i) {
+  const w = view.w, h = view.h, x = i % w, y = (i / w) | 0;
+  return x === 0 || y === 0 || x === w - 1 || y === h - 1 || vcells[i - 1] == null || vcells[i + 1] == null || vcells[i - w] == null || vcells[i + w] == null;
+}
 function spawnAnt(k, slot, cellIdx, at) {
   const [sx, sy] = slotXY(k), [tx, ty] = cellXY(cellIdx);
-  ants.push({ slot, k, cellIdx, c: vcells[cellIdx], at, phase: 0, x: sx, y: sy, tx, ty, path: [],
-    ang: -Math.PI / 2, ph: Math.random() * 6, t: 0 });
+  const a = { slot, k, cellIdx, c: vcells[cellIdx], at, phase: 0, x: sx, y: sy, tx, ty, path: [],
+    ang: -Math.PI / 2, ph: Math.random() * 6, t: 0 };
+  a.prev = lastAnt[k]; lastAnt[k] = a; ants.push(a);
 }
 
 // ---- ant paths: walk on open cells and on a ring of cells just outside the picture, never through blocks ----
@@ -1087,7 +1092,9 @@ function update(now, dt) {
   for (const f of flies) if (now - f.t0 >= f.dur / speed() && f.slot.arriving) { f.slot.arriving = false; Sfx.land(); }
   flies = flies.filter(f => now - f.t0 < f.dur / speed());
   for (const a of ants) {
-    if (a.phase === 0) { if (now >= a.at) { a.phase = 1; a.slot.n = Math.max(0, a.slot.n - 1); if (!a.slot.n) a.slot.pop = now; pathIn(a); } else continue; }
+    // An ant leaves only after the ant before it in the same slot (plus the gap), and only once its block
+    // is open on screen: blocks still being chomped or carried count as walls, even if they are about to go.
+    if (a.phase === 0) { if (now >= a.at && (!a.prev || (a.prev.phase > 0 && now >= a.prev.leftAt + Dbg.gap / speed())) && openNow(a.cellIdx)) { a.leftAt = now; a.phase = 1; a.slot.n = Math.max(0, a.slot.n - 1); if (!a.slot.n) a.slot.pop = now; pathIn(a); } else continue; }
     a.ph += dt * 0.035;
     if (a.phase === 1 || a.phase === 3) {
       let step = v * dt;
