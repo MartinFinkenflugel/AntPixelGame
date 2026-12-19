@@ -139,6 +139,8 @@
   <div style="font-weight:800">🐜 Ant Pixel Game</div>
   <p>© 2026 MartinFinkenflugel. Licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>: you may share and adapt it with credit, but not for commercial use. <a href="https://github.com/MartinFinkenflugel/AntPixelGame" target="_blank" rel="noopener">Source on GitHub</a>.</p>
   <p>An independent, non-commercial hobby project, not affiliated with any other game, company or brand. The pixel art is original; any resemblance to real people, brands, trademarks or copyrighted works is coincidental and unintentional.</p>
+  <p id="iStats" style="font-weight:700;display:none"></p>
+  <p>No ads, no accounts, no cookies. The game sends anonymous counts (a new player, a visit, a puzzle solved) to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data.</p>
   <p>Provided "as is", without warranty of any kind.</p>
   <button class="ib go" id="iClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
 </div></div>
@@ -161,6 +163,91 @@ const Store = {
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
 };
 Store.load();
+
+// ================= stats =================
+// Anonymous, cookie-free counts via GoatCounter (goatcounter.com). No personal data, no cookies,
+// no third-party script: only these counts are sent. Nothing is sent from a local file, a preview
+// or an automated browser. Offline counts wait in a small queue and go out on the next online start.
+const Stats = {
+  code: 'antpixelgame',             // GoatCounter site code: https://antpixelgame.goatcounter.com
+  key: 'antpixels.stats',
+  data: { counted: false, queue: [] },
+  get on() {
+    return !!this.code && /^https:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname) && !navigator.webdriver;
+  },
+  load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} },
+  url(path, event) {
+    const q = 'p=' + encodeURIComponent(path) + (event ? '&e=true&ns=1' : '&t=' + encodeURIComponent(document.title)) + '&rnd=' + Math.random().toString(36).slice(2, 7);
+    return 'https://' + this.code + '.goatcounter.com/count?' + q;
+  },
+  send(path, event) {
+    return fetch(this.url(path, event), { mode: 'no-cors', keepalive: true, credentials: 'omit', cache: 'no-store' });
+  },
+  // queue an event (each solve counts, also offline) and try to send everything waiting
+  event(name) {
+    if (!this.on) return;
+    this.data.queue.push(name); if (this.data.queue.length > 100) this.data.queue.splice(0, this.data.queue.length - 100);
+    this.save(); this.flush();
+  },
+  flush() {
+    if (!this.on || this.busy || !this.data.queue.length) return;
+    this.busy = true;
+    const name = this.data.queue[0];
+    this.send(name, true).then(() => {
+      this.data.queue.shift(); this.save(); this.busy = false; this.flush();
+    }, () => { this.busy = false; });
+  },
+  start() {
+    this.load();
+    if (!this.on) return;
+    this.send('/', false).catch(() => {});   // one visit per open: daily activity in the dashboard
+    if (!this.data.counted) {                // once per device, ever: the "players" count
+      this.data.counted = true; this.save(); this.event('new-player');
+    } else this.flush();
+    window.addEventListener('online', () => this.flush());
+  },
+  // popularity: a level counts as played on its first move, once per level per app open (restarts don't add)
+  playedNow: {},
+  played(lv) {
+    if (this.playedNow[lv.id]) return;
+    this.playedNow[lv.id] = true;
+    this.event('played-' + lv.id); this.event('theme-played-' + themeOf(lv));
+  },
+  // per attempt (a level load or restart): a failure and an undo count at most once, so the numbers read as
+  // "attempts that got stuck" and "attempts where the player undid"; every restart counts
+  attempt: {},
+  newAttempt() { this.attempt = {}; },
+  once(kind, lv) {
+    if (this.attempt[kind]) return;
+    this.attempt[kind] = true;
+    this.event(kind); this.event(kind + '-' + lv.id); this.event('theme-' + kind + '-' + themeOf(lv));
+  },
+  failed(lv) { this.once('failed', lv); },
+  undid(lv) { this.once('undo', lv); },
+  restarted(lv, after) { const k = after || 'restart'; this.event(k); this.event(k + '-' + lv.id); this.event('theme-' + k + '-' + themeOf(lv)); },
+  solved(lv) { this.event('solved'); this.event('solved-' + lv.id); this.event('theme-solved-' + themeOf(lv)); },
+  // public totals for the About panel; the counter JSON is cached by GoatCounter for up to 4 hours
+  totals() {
+    if (!this.code || !/^https?:$/.test(location.protocol)) return Promise.reject();
+    const get = p => fetch('https://' + this.code + '.goatcounter.com/counter/' + encodeURIComponent(p) + '.json', { credentials: 'omit' })
+      .then(r => r.ok ? r.json() : r.status === 404 ? { count: '0' } : Promise.reject(r.status)).then(j => j.count || '0');   // 404 = nothing counted yet; 403 = counter setting off: hide the line
+    return Promise.all([get('new-player'), get('solved')]);
+  }
+};
+Stats.start();
+// Theme of each level, for popularity stats (and later, grouping). A level's own `theme` field wins.
+const THEMES = {
+  dutch: 'clog windmill stroopwafel cheese',
+  food: 'banana carrot cherry strawberry icecream apple cupcake cake tomato watermelon pineapple orange egg donut kiwi sushi avocado burger lollipop cookie icelolly pizza',
+  animals: 'fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer',
+  nature: 'tulip mushroom sun star planet sunflower moon rainbow shell',
+  winter: 'xmastree snowman',
+  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart'
+};
+const THEME_OF = {};
+Object.keys(THEMES).forEach(t => THEMES[t].split(' ').forEach(id => { THEME_OF[id] = t; }));
+function themeOf(lv) { return lv.theme || THEME_OF[lv.id] || 'other'; }
 
 // ================= engine adapter =================
 // Everything the UI needs from the engine goes through A, so the engine can change without touching the UI.
@@ -351,7 +438,7 @@ function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
   Store.data.last = levelIdx; Store.save();
   state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = [];
-  L = {}; syncVisual(); layout(); updateHud(); hideOverlays();
+  L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
 }
 
 function updateHud() {
@@ -372,6 +459,7 @@ function doTap(i) {
   const res = tile && u >= 0 ? A.tap(prev, i) : null;
   if (!res) { Sfx.deny(); buzz(30); deny = performance.now(); kick(); return; }
   history.push(prev); state = res.state; view = A.view(state); hint = -1;
+  Stats.played(level);
   Sfx.pick(); buzz(12);
   const place = res.events.find(e => e.type === 'place'), si = u, now = performance.now();
   slotMap[place.slot] = u;
@@ -551,9 +639,10 @@ function draw(now) {
 // ================= ui =================
 const $ = id => document.getElementById(id);
 function hideOverlays() { ['ovStuck', 'ovWin', 'ovLevels'].forEach(id => $(id).classList.add('hidden')); }
-function showStuck() { Sfx.stuck(); buzz([20, 60, 20]); $('ovStuck').classList.remove('hidden'); }
+function showStuck() { Stats.failed(level); Sfx.stuck(); buzz([20, 60, 20]); $('ovStuck').classList.remove('hidden'); }
 function showWin() {
   Store.data.done[level.id] = true; Store.save(); updateHud();
+  Stats.solved(level);
   Sfx.win(); buzz([30, 50, 30, 50, 60]);
   const pc = $('winPic'), g = pc.getContext('2d'), w = level.rows[0].length, h = level.rows.length, s = Math.floor(150 / Math.max(w, h));
   pc.width = w * s + 10; pc.height = h * s + 10; g.clearRect(0, 0, pc.width, pc.height);
@@ -562,6 +651,13 @@ function showWin() {
   for (let k = 0; k < 90; k++) confetti.push({ x: W / 2, y: H * 0.35, vx: (Math.random() - 0.5) * 0.9, vy: -0.3 - Math.random() * 0.5, r: 0, vr: (Math.random() - 0.5) * 0.02, s: 8 + Math.random() * 6, c: cols[k % cols.length], life: 2600 });
   kick();
   $('ovWin').classList.remove('hidden');
+}
+function showInfo() {
+  $('ovInfo').classList.remove('hidden');
+  Stats.totals().then(([players, solved]) => {
+    $('iStats').textContent = '🐜 ' + players + ' players · ' + solved + ' puzzles solved';
+    $('iStats').style.display = '';
+  }).catch(() => {});
 }
 function showLevels() {
   const g = $('lvGrid'); g.innerHTML = '';
@@ -578,11 +674,11 @@ function showLevels() {
 }
 function undo() {
   if (!history.length) return;
-  Sfx.undo(); buzz(10);
+  Sfx.undo(); buzz(10); Stats.undid(level);
   state = history.pop(); queue = []; hint = -1; animating = false;
   hideOverlays(); syncVisual(); updateHud();
 }
-function restart() { Sfx.undo(); loadLevel(levelIdx); }
+function restart(after) { Stats.restarted(level, typeof after === 'string' ? after : ''); Sfx.undo(); loadLevel(levelIdx); }
 function askHint() {
   const b = $('bHint'); b.classList.add('busy');
   setTimeout(() => {
@@ -612,12 +708,12 @@ cv.addEventListener('pointerdown', e => {
   doTap(i);
 });
 document.addEventListener('pointerdown', () => Sfx.unlock(), { capture: true });
-$('bLevels').onclick = showLevels; $('lInfo').onclick = () => $('ovInfo').classList.remove('hidden'); $('iClose').onclick = () => $('ovInfo').classList.add('hidden'); $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
+$('bLevels').onclick = showLevels; $('lInfo').onclick = showInfo; $('iClose').onclick = () => $('ovInfo').classList.add('hidden'); $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
 $('ovLevels').addEventListener('click', e => { if (e.target.id === 'ovLevels') $('ovLevels').classList.add('hidden'); });
 $('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); updateHud(); Sfx.pick(); };
 $('bSpeed').onclick = () => { Store.data.fast = !Store.data.fast; Store.save(); updateHud(); Sfx.pick(); };
 $('bUndo').onclick = undo; $('sUndo').onclick = undo;
-$('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = restart;
+$('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = () => restart('replay');
 $('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra;
 $('wNext').onclick = () => { Sfx.pick(); loadLevel(levelIdx + 1); };
 $('wLevels').onclick = () => { $('ovWin').classList.add('hidden'); showLevels(); };

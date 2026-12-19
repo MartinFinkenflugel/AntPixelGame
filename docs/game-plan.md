@@ -1,6 +1,6 @@
 # Ant Pixel Game: v1 Plan
 
-An honest, ad-free take on the "ants eat the picture" colour-sort puzzle. No ads, no coins, no boosters to buy, no accounts, no tracking.
+An honest, ad-free take on the "ants eat the picture" colour-sort puzzle. No ads, no coins, no boosters to buy, no accounts, no cookies, no personal data. Only anonymous counts (players, puzzles solved) go to GoatCounter.
 
 ## Decisions (from Q&A)
 
@@ -35,7 +35,7 @@ An honest, ad-free take on the "ants eat the picture" colour-sort puzzle. No ads
 
 ## Architecture
 
-- **Single `index.html`**: vanilla JS + Canvas 2D, no frameworks, no network calls.
+- **Single `index.html`**: vanilla JS + Canvas 2D, no frameworks. Its only network calls are anonymous GoatCounter counts (see README, Stats).
 - **Modules (in-file):** `levels` (pixel data as compact strings + palette), `engine` (pure game state + rules, deterministic, undo stack), `solver` (DFS/BFS with memo over engine state), `render` (canvas cubes + ant sprites + animations), `audio` (Web Audio synth chomps), `ui` (level picker, slots, helper buttons), `storage` (localStorage progress + settings, wrapped in try/catch).
 - **Engine is pure**, so the same code powers play, undo, hints and the solver.
 - **Hint** = run the solver from the current state and highlight the first move of a winning line.
