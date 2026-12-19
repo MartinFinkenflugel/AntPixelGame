@@ -204,4 +204,11 @@ test('buildLevels sorts easiest first', function () {
   assert.ok(out[0].meta.difficulty <= out[1].meta.difficulty);
 });
 
+test('tile cap is 10% of blocks for big pictures, 20 for small', function () {
+  var row = new Array(31).join('r'), big = { grid: new Array(31).join(row + '\n').trim(), palette: { r: '#f00' } };
+  assert.strictEqual(E.parseLevel(big).maxAnts, 90);
+  assert.strictEqual(E.parseLevel({ grid: ['rr', 'rr'], palette: { r: '#f00' } }).maxAnts, 20);
+  assert.ok(E.createState(big, [['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90'], ['r90']]));
+});
+
 console.log('\n' + passed + ' tests passed' + (process.exitCode ? ', some FAILED' : ''));

@@ -15,7 +15,8 @@
  *   - grid may also be one string with newline-separated rows.
  *   - stacks: 3-4 stacks, each listed TOP FIRST (index 0 is the tappable tile,
  *     index 1 is the peekable tile below). A tile is 'r5' (colour char + ant
- *     count 1..20) or {color:'r', count:5}.
+ *     count 1..maxAnts) or {color:'r', count:5}. maxAnts = level.maxAnts, or
+ *     10% of the picture's blocks, but at least 20.
  *   - Rule 7: per colour, the ants in all tiles must equal the blocks on the
  *     grid. createState() throws if they do not.
  *
@@ -208,8 +209,16 @@
       w: w, h: h, cells: cells, colors: colors,
       hex: colors.map(function (ch) { return palette[ch]; }),
       palette: palette, counts: counts, byColor: byColor, colorDepth: colorDepth,
-      blocks: order.length, cidx: cidx, stacks: level.stacks
+      blocks: order.length, cidx: cidx, stacks: level.stacks,
+      maxAnts: maxAntsFor(level, order.length)
     };
+  }
+
+  // Biggest tile: level.maxAnts if given, else 10% of the picture's blocks,
+  // but never below MAX_ANTS (20), so small pictures keep the old cap.
+  function maxAntsFor(level, blocks) {
+    if (level.maxAnts) return level.maxAnts;
+    return Math.max(MAX_ANTS, Math.round(blocks * 0.1));
   }
 
   function openSide(board, w, h, r, c) {
@@ -224,7 +233,7 @@
     if (typeof t === 'string') { ch = t[0]; n = parseInt(t.slice(1), 10); }
     else { ch = t.color; n = t.count; }
     if (!(ch in lv.cidx)) throw new Error('Tile colour "' + ch + '" is not on the board');
-    if (!(n >= 1 && n <= MAX_ANTS) || n !== Math.floor(n)) throw new Error('Tile count must be 1..20, got ' + n);
+    if (!(n >= 1 && n <= lv.maxAnts) || n !== Math.floor(n)) throw new Error('Tile count must be 1..' + lv.maxAnts + ', got ' + n);
     return { color: lv.cidx[ch], count: n };
   }
 
@@ -444,8 +453,9 @@
   }
 
   // ------------------------------------------------------------ generator --
-  function splitCounts(counts, taps, r) {
-    var ks = counts.map(function (n) { return Math.ceil(n / MAX_ANTS); });
+  function splitCounts(counts, taps, r, maxAnts) {
+    var MAX = maxAnts || MAX_ANTS;
+    var ks = counts.map(function (n) { return Math.ceil(n / MAX); });
     var extra = taps - ks.reduce(function (a, b) { return a + b; }, 0);
     var guard = 1000;
     while (extra > 0 && guard--) {
@@ -458,9 +468,9 @@
       for (i = 0; i < k; i++) parts.push(1);
       while (left > 0) {
         var open = [];
-        for (i = 0; i < k; i++) if (parts[i] < MAX_ANTS) open.push(i);
+        for (i = 0; i < k; i++) if (parts[i] < MAX) open.push(i);
         var p = open[Math.floor(r() * open.length)];
-        var add = 1 + Math.floor(r() * Math.min(left, MAX_ANTS - parts[p]));
+        var add = 1 + Math.floor(r() * Math.min(left, MAX - parts[p]));
         parts[p] += add; left -= add;
       }
       parts.forEach(function (cnt) { tiles.push({ color: ci, count: cnt }); });
@@ -480,7 +490,7 @@
       animSecPerBlock: opts.animSecPerBlock == null ? 0.35 : opts.animSecPerBlock,
       budgetSec: opts.budgetSec || 180
     };
-    var minTaps = lv.counts.reduce(function (a, n) { return a + Math.ceil(n / MAX_ANTS); }, 0);
+    var minTaps = lv.counts.reduce(function (a, n) { return a + Math.ceil(n / lv.maxAnts); }, 0);
     var fail = function (reason, attempts) { return { ok: false, reason: reason, attempts: attempts || 0 }; };
     if (minTaps > o.maxTaps) return fail('Needs at least ' + minTaps + ' tiles, over the ' + o.maxTaps + '-tap cap');
     var minEst = minTaps * o.thinkSecPerTap + lv.blocks * o.animSecPerBlock;
@@ -498,8 +508,8 @@
       // hardness 0..1: how strongly buried colours are dealt to the tops of
       // the stacks (they wait in slots and clog them). 0 = pure shuffle.
       var hard = Math.pow(r(), 1.5);
-      var tiles = shuffle(splitCounts(lv.counts, taps, r), r).map(function (t) {
-        t.key = hard * lv.colorDepth[t.color] * 2 + (1 - hard) * r() + (hard * t.count / MAX_ANTS);
+      var tiles = shuffle(splitCounts(lv.counts, taps, r, lv.maxAnts), r).map(function (t) {
+        t.key = hard * lv.colorDepth[t.color] * 2 + (1 - hard) * r() + (hard * t.count / lv.maxAnts);
         return t;
       }).sort(function (a, b) { return b.key - a.key; });
       var nStacks = Math.min(opts.stacks || (tiles.length <= 12 ? 3 : 4), tiles.length);
