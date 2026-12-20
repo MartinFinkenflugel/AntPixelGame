@@ -220,4 +220,15 @@ test('lowest tile sends its ants first', function () {
   assert.strictEqual(g.status(), 'won');
 });
 
+test('walled-in empty pocket is not open space', function () {
+  // the yellow block sits above a pocket enclosed by red, like the gap between a balloon's ropes
+  var lv = { grid: ['rrrrr', 'rryrr', 'rr.rr', 'rrrrr'], palette: { r: '#f00', y: '#ff0' } };
+  var g = E.createGame(lv, { stacks: [['y1'], ['r18']] });
+  assert.strictEqual(g.tap(0).filter(function (e) { return e.type === 'eat'; }).length, 0);
+  assert.strictEqual(g.view().cells[2][2], null);
+  var ev = g.tap(1).filter(function (e) { return e.type === 'eat'; });
+  assert.strictEqual(ev.length, 19);         // red opens the way, then the yellow ant eats
+  assert.strictEqual(g.status(), 'won');
+});
+
 console.log('\n' + passed + ' tests passed' + (process.exitCode ? ', some FAILED' : ''));

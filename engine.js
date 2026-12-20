@@ -23,7 +23,9 @@
  * RULES (as implemented)
  * ----------------------------------------------------------------------------
  *   - A block is reachable if any of its 4 sides touches the board edge or an
- *     empty cell ('.' or already eaten).
+ *     empty cell ('.' or already eaten) that is connected to the outside.
+ *     An empty pocket walled in by blocks only opens up once a block around
+ *     it has been eaten.
  *   - Tapping a stack moves its top tile into the first free slot (5 slots,
  *     6 with the extra-slot toggle). Its ants then eat reachable blocks of
  *     their colour, one block per ant.
@@ -113,6 +115,9 @@
   'use strict';
 
   var EMPTY = 255;
+  // An empty cell walled in by blocks (a pocket, like the space between a balloon's ropes)
+  // is not open space: ants cannot walk there until a block next to it is eaten from outside.
+  var HOLE = 254;
   var MAX_ANTS = 20;
   var DEFAULT_SLOTS = 5;
 
@@ -169,10 +174,21 @@
       }
     }
 
+    // empty cells not connected to the board edge are pockets (HOLE), not open space
+    var outside = [];
+    for (var i = 0; i < w * h; i++) {
+      if (cells[i] !== EMPTY) continue;
+      var er = (i / w) | 0, ec = i % w;
+      if (er === 0 || ec === 0 || er === h - 1 || ec === w - 1) outside.push(i);
+      cells[i] = HOLE;
+    }
+    outside.forEach(function (i) { if (cells[i] === HOLE) openPocket(cells, w, h, i); });
+
     // depth = BFS distance from open space (edge or empty cell)
     var depth = new Int32Array(w * h).fill(-1), queue = [];
-    for (var i = 0; i < w * h; i++) {
+    for (i = 0; i < w * h; i++) {
       if (cells[i] === EMPTY) { depth[i] = 0; continue; }
+      if (cells[i] === HOLE) continue;
       var rr = (i / w) | 0, cc = i % w;
       if (openSide(cells, w, h, rr, cc)) { depth[i] = 1; queue.push(i); }
     }
@@ -187,7 +203,7 @@
       }
     }
     var order = [];
-    for (i = 0; i < w * h; i++) if (cells[i] !== EMPTY) order.push(i);
+    for (i = 0; i < w * h; i++) if (cells[i] !== EMPTY && cells[i] !== HOLE) order.push(i);
     order.sort(function (a, b) {
       if (depth[a] !== depth[b]) return depth[a] - depth[b];
       var ra = (a / w) | 0, rb = (b / w) | 0;
@@ -220,6 +236,19 @@
   function maxAntsFor(level, blocks) {
     if (level.maxAnts) return level.maxAnts;
     return Math.max(MAX_ANTS, Math.round(blocks * 0.1));
+  }
+
+  // flood-fill: cell i becomes open space, and so does every pocket cell connected to it
+  function openPocket(board, w, h, i) {
+    var stack = [i];
+    board[i] = EMPTY;
+    while (stack.length) {
+      var j = stack.pop(), r = (j / w) | 0, c = j % w;
+      if (r > 0 && board[j - w] === HOLE) { board[j - w] = EMPTY; stack.push(j - w); }
+      if (r < h - 1 && board[j + w] === HOLE) { board[j + w] = EMPTY; stack.push(j + w); }
+      if (c > 0 && board[j - 1] === HOLE) { board[j - 1] = EMPTY; stack.push(j - 1); }
+      if (c < w - 1 && board[j + 1] === HOLE) { board[j + 1] = EMPTY; stack.push(j + 1); }
+    }
   }
 
   function openSide(board, w, h, r, c) {
@@ -316,7 +345,7 @@
         while (sl.left > 0) {
           var i = findFood(s, tile.color);
           if (i < 0) break;
-          s.board[i] = EMPTY; sl.left--; s.remaining--; progress = true;
+          openPocket(s.board, w, s.lv.h, i); sl.left--; s.remaining--; progress = true;
           if (events) events.push({ type: 'eat', slot: si, id: tile.id, color: s.lv.colors[tile.color],
             r: (i / w) | 0, c: i % w, ant: tile.count - sl.left - 1 });
         }
@@ -343,7 +372,7 @@
 
   function isReachable(s, r, c) {
     var i = r * s.lv.w + c;
-    return s.board[i] !== EMPTY && openSide(s.board, s.lv.w, s.lv.h, r, c);
+    return s.board[i] !== EMPTY && s.board[i] !== HOLE && openSide(s.board, s.lv.w, s.lv.h, r, c);
   }
 
   function setSlotCount(s, n) {
@@ -368,7 +397,7 @@
       var row = [];
       for (var c = 0; c < lv.w; c++) {
         var v = s.board[r * lv.w + c];
-        row.push(v === EMPTY ? null : lv.colors[v]);
+        row.push(v === EMPTY || v === HOLE ? null : lv.colors[v]);
       }
       cells.push(row);
     }
@@ -611,7 +640,7 @@
   }
 
   return {
-    EMPTY: EMPTY, MAX_ANTS: MAX_ANTS,
+    EMPTY: EMPTY, HOLE: HOLE, MAX_ANTS: MAX_ANTS,
     rng: rng, parseLevel: parseLevel, createState: createState,
     legalMoves: legalMoves, applyMove: applyMove, status: status,
     isReachable: isReachable, setSlotCount: setSlotCount, view: view,
