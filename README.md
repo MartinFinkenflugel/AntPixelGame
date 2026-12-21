@@ -63,8 +63,12 @@ Suggested credit line:
 
 > Based on [Ant Pixel Game](https://github.com/MartinFinkenflugel/AntPixelGame) by MartinFinkenflugel, licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
+## Third-party art
+
+The 34 pirate levels (art in `tools/art/batch8.py`) are adapted from the [Pirate 36 piece pack, 24x24 pixels](https://opengameart.org/content/pirate-36-piece-pack-24x24pixels) by **woodsmoke** on OpenGameArt, released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain). Colours were reduced and outlines added. Thank you, woodsmoke!
+
 ## Disclaimer
 
-This is an independent, non-commercial hobby project. It is not affiliated with, endorsed by or sponsored by any other game, company or brand. The pixel-art pictures are original drawings. Any resemblance to real people, brands, trademarks or copyrighted works is coincidental and unintentional. If you believe something here infringes your rights, please open an issue and it will be looked at and removed if appropriate.
+This is an independent, non-commercial hobby project. It is not affiliated with, endorsed by or sponsored by any other game, company or brand. The pixel-art pictures are original drawings, except the pirate levels (see [Third-party art](#third-party-art)). Any resemblance to real people, brands, trademarks or copyrighted works is coincidental and unintentional. If you believe something here infringes your rights, please open an issue and it will be looked at and removed if appropriate.
 
 The game is provided "as is", without warranty of any kind, express or implied. In no event shall the author be liable for any claim, damages or other liability arising from the use of the game.
