@@ -243,4 +243,23 @@ test('walled-in empty pocket is not open space', function () {
   assert.strictEqual(g.status(), 'won');
 });
 
+test('opener in sight: a big tile that can eat now must be visible', function () {
+  var lv = { grid: ['bbbbb', 'brrrb', 'bbbbb'], palette: PAL };
+  var shown = function (stacks) { return E.openerShown(E.createState(lv, stacks)); };
+  assert.strictEqual(shown([['r1', 'b12'], ['r2']]), true);           // second tile is visible too
+  assert.strictEqual(shown([['r1', 'r1', 'b12'], ['r1']]), false);    // third tile is not
+  assert.strictEqual(shown([['b1', 'r1', 'b11'], ['r2']]), false);    // a b1 hardly opens anything
+  var blind = [['r1', 'r1', 'b12'], ['r1']], fixes = E.showOpener(E.createState(lv, blind), blind);
+  assert.strictEqual(fixes.length, 3);
+  fixes.forEach(function (f) { assert.ok(shown(f.stacks)); });
+});
+
+test('no level starts blind', function () {
+  require('./levels.js').LEVELS.forEach(function (lv, i) {
+    var l = Object.assign({}, lv, { grid: lv.rows });
+    if (!l.stacks) l = E.buildLevel(l, { seed: 1 + i * 7919 });       // pack 1, as in src/bake.js
+    assert.ok(E.openerShown(E.createState(l)), lv.id + ' starts blind');
+  });
+});
+
 console.log('\n' + passed + ' tests passed' + (process.exitCode ? ', some FAILED' : ''));

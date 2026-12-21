@@ -104,6 +104,8 @@ H runs from 0 to 300. The greedy players live in `tools/greedy.js`: they tap wha
 
 **Generator settings used for pack 2:** `maxTaps: 40`, `budgetSec: 420`, `animSecPerBlock: 0.2`, `thinkSecPerTap: 3`. A level must stay playable in a few minutes; the generator rejects layouts whose estimated time is over budget.
 
+**No blind starts.** One of the visible tiles (the top two of each stack) must be a big tile that can eat straight away, such as a high black number for a black outline: at least half as big as the biggest tile that can eat at the start. `hardgen.js` takes care of it, `E.openerShown(state)` checks it, and the test suite fails if a level starts blind. For levels already in `levels.js`, `node tools/show-opener.js --write` repairs them and keeps H about the same.
+
 **What we learned:** with 5 slots, most flat pictures score 0 (random tapping wins). Only pictures with nested, buried colours reach high H. If a new picture tops out below about 100, redraw it with more depth rather than fiddling with tiles.
 
 ## Step-by-step workflow
@@ -158,6 +160,7 @@ The rules above still apply: use your own photos or free-licensed ones, no brand
 - [ ] Picture is original and recognisable at phone size.
 - [ ] At least two colours are fully buried at the start.
 - [ ] `stacks` came from the generator; `E.solve` returns `solvable: true` with 5 slots.
+- [ ] A big tile that can eat straight away is visible at the start (`E.openerShown` is true).
 - [ ] H is recorded and the level sits in the right place in pack 2.
 - [ ] `node engine.test.js` passes and `python3 src/build.py` reports no failures.
 - [ ] Rebuilt `index.html` is committed together with `levels.js` and the art script.

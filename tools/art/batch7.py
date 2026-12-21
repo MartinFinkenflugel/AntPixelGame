@@ -1,4 +1,4 @@
-# Batch 7: 19 horse pictures (pack 2). Drawn at 1x, facing left; dump.py scales them with up(rows, 2).
+# Batch 7: 17 horse pictures (pack 2; the trailer and stable are in batch9.py). Drawn at 1x, facing left; dump.py scales them with up(rows, 2).
 from helpers import *
 K='#222222'
 def pad(s):
@@ -233,7 +233,7 @@ tttdd.tttdtd
 .dddddddddddd
 .gggggggggggg"""))
 
-# --- tack and stable ---
+# --- tack ---
 def shoe(x,y):
     d=dist(x,y,8,8) if y<8 else abs(x-8)
     if 4.4<=d<=8.4:
@@ -270,35 +270,6 @@ rows=grid(13,13,ros)
 rows=stamp(rows,[(5,4),(6,4),(7,4),(4,5),(8,5),(4,6),(8,6),(4,7),(8,7),(4,8),(5,8),(7,8),(8,8)],'w')
 rows+=['..rrr...rrr..','.rrr.....rrr.','.r.r.....r.r.']
 horse('rosette','Horse show ribbon','🏅',{'r':'#d8232a','o':'#ff8c1a','y':'#ffd84a','w':'#ffffff','c':'#1e88e5'},rows)
-horse('stable','Stable','🏠',{'r':'#d8332a','w':'#ffffff','b':'#b5652b','m':'#5a2f14','y':'#ffd04a','n':'#34406b'},sym("""
-......rr
-.....rrw
-....rrwy
-...rrrwy
-..rrrrrw
-.rrwwwww
-.rrwnnnn
-.rrwbnmm
-.rrwbbbw
-.rrwbkbw
-.rrwnbbw
-.rrwwwww
-.rrwryyy
-.rrwyyrr
-.rrwwwww"""))
-horse('trailer','Horse trailer','🚚',{'c':'#2fa8b8','w':'#ffffff','b':'#b5652b','m':'#5a2f14','y':'#ffd400','s':'#aab6c6'},pad("""
-...wwwwwwwwwwww
-..wwwwwwwwwwwwww
-.ccccccccccccccc
-.ccyyybycyyybyc
-.ccybkbmcybkbmc
-.ccbbbbmcbbbbmc
-.ccbyybmcbyybmc
-.ccccccccccccccc
-swwwwwwwwwwwwwww
-ssccccssscsssccc
-......sws.sws
-......sss.sss"""))
 horse('ridingboot','Riding boot','👢',{'b':'#7a3f1c','l':'#c57a3e','d':'#4a2410','y':'#ffd400','r':'#e0262f'},pad("""
 .....rrrrrrr
 .....ryyyyyr
