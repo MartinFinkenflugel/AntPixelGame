@@ -1,6 +1,6 @@
 # Ant Pixel Game
 
-An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML file, touch-first, 90 hand-made pixel-art levels (20 starters plus 70 bigger, harder ones), every one solver-verified at build time.
+An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML file, touch-first, 124 hand-made pixel-art levels (20 starters plus 104 bigger, harder ones), every one solver-verified at build time.
 
 - **Play:** open `index.html` in a browser.
 - **Offline / Home Screen:** open the GitHub Pages site once while online, then use Share > Add to Home Screen (iPad/iPhone) or Install app (Android Chrome). It then starts and plays without internet. When online it always loads the newest version.
@@ -13,7 +13,7 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 |---|---|
 | `index.html` | Built game (do not hand-edit) |
 | `engine.js` | Rules, solver and level generator |
-| `levels.js` | The 90 pixel-art levels (pack 2 carries pre-baked, hardness-ranked stacks) |
+| `levels.js` | The 124 pixel-art levels (pack 2 carries pre-baked, hardness-ranked stacks) |
 | `tools/hardgen.js`, `tools/greedy.js` | Picks pack-2 layouts by random-play failure rate and whether greedy / lookahead players win |
 | `tools/art/` | Python sources for the pack-2 pictures (drawn at 1x, usually scaled 2x) |
 | `engine.test.js` | Engine tests (`node engine.test.js`) |
