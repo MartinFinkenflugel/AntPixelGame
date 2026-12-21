@@ -56,10 +56,16 @@
   .row .ib svg { width:38px; height:38px; }
   .ib.go { background:var(--accent); color:#fff; box-shadow:0 5px 0 #c85f1c; }
   #winPic { image-rendering:pixelated; border-radius:12px; background:#fffaf0; }
-  #lvGrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; max-height:70vh; overflow:auto; padding:4px 4px 10px; }
-  .lv { width:68px; height:68px; font-size:38px; border-radius:20px; }
+  #lvTabs { display:flex; gap:4px; padding:4px; border-radius:16px; background:var(--btnEdge); align-self:stretch; }
+  #lvTabs button { flex:1; min-height:44px; border:0; border-radius:12px; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation; }
+  #lvTabs button[aria-pressed=true] { background:var(--btn); }
+  #lvGrid { width:min(316px, 100%); max-height:min(62vh, calc(100vh - 256px)); overflow:auto; padding:0 4px 10px; }
+  .lvHead { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; gap:12px; margin:0 -4px; padding:10px 6px 8px; background:var(--bg); font-size:16px; font-weight:800; }
+  .lvHead span { font-weight:600; opacity:.75; }
+  .lvSec { display:grid; grid-template-columns:repeat(4, minmax(0, 68px)); gap:12px; padding:4px 0 10px; }
+  .lv { width:100%; height:auto; aspect-ratio:1; font-size:min(38px, 10.5vw); border-radius:20px; }
   .lv.cur { outline:3px solid var(--accent); }
-  .lv .tick { position:absolute; right:-6px; top:-6px; width:26px; height:26px; border-radius:50%; background:#2e9e4f; color:#fff;
+  .lv .tick { position:absolute; right:-4px; top:-4px; width:26px; height:26px; border-radius:50%; background:#2e9e4f; color:#fff;
     display:grid; place-items:center; font-size:16px; font-weight:800; box-shadow:0 2px 0 #1e6e36; }
   .dbg { display:grid; grid-template-columns:1fr auto; gap:4px 8px; font-size:15px; }
   .dbg input { grid-column:1 / -1; width:100%; height:32px; accent-color:var(--accent); }
@@ -132,6 +138,10 @@
 </div></div>
 
 <div class="ov hidden" id="ovLevels"><div class="card">
+  <div id="lvTabs" role="group" aria-label="Group levels by">
+    <button data-group="difficulty">Difficulty</button>
+    <button data-group="theme">Theme</button>
+  </div>
   <div id="lvGrid"></div>
   <div class="row">
     <button class="ib" id="lInfo" aria-label="About and license"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg></button>
@@ -163,7 +173,7 @@
 // ================= storage =================
 const Store = {
   key: 'antpixels.v1',
-  data: { done: {}, mute: false, fast: false, extra: false, last: 0 },
+  data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty' },
   load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
 };
@@ -241,14 +251,16 @@ const Stats = {
   }
 };
 Stats.start();
-// Theme of each level, for popularity stats (and later, grouping). A level's own `theme` field wins.
+// Theme of each level, for popularity stats and for grouping in the level picker. A level's own `theme` field wins.
 const THEMES = {
   dutch: 'clog windmill stroopwafel cheese',
   food: 'banana carrot cherry strawberry icecream apple cupcake cake tomato watermelon pineapple orange egg donut kiwi sushi avocado burger lollipop cookie icelolly pizza',
-  animals: 'fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer horseface pony bridle unicorn chestnut friesian foal spotty pegasus parrot whaleatsea monkey kraken seagull',
+  animals: 'charlotte fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer parrot whaleatsea monkey kraken seagull',
+  horses: 'horseface pony bridle unicorn chestnut friesian foal spotty pegasus rockinghorse carousel hobbyhorse chessknight horseshoe saddle rosette stable trailer ridingboot',
+  pirates: 'pirate cannon treasure deckhand swordpirate mermaid pirateship treasuremap pirateflag explorerkit anchor quill bottles barrel blackship treasureship admiral plank skullcaptain bonepirate raft',
   nature: 'tulip mushroom sun star planet sunflower moon rainbow shell palmtree jungle beach cave whirlpool lightning volcano mountain',
   winter: 'xmastree snowman',
-  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart rockinghorse carousel hobbyhorse chessknight horseshoe saddle rosette stable trailer ridingboot pirate cannon treasure deckhand swordpirate mermaid pirateship treasuremap pirateflag explorerkit anchor quill bottles barrel blackship treasureship admiral plank skullcaptain bonepirate raft'
+  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart'
 };
 const THEME_OF = {};
 Object.keys(THEMES).forEach(t => THEMES[t].split(' ').forEach(id => { THEME_OF[id] = t; }));
@@ -685,18 +697,46 @@ function showInfo() {
     $('iStats').style.display = '';
   }).catch(() => {});
 }
+// Level picker groups. Difficulty bands use the baked score (see docs/level-generation-guide.md):
+// up to 100 = how often random play fails, +100 for each simple strategy that also loses.
+const BANDS = [[29, '🌱 Easy'], [100, '🙂 Medium'], [200, '🤔 Hard'], [299, '🔥 Very hard'], [Infinity, '🌋 Extreme']];
+const THEME_LABELS = { dutch: '🌷 Dutch', food: '🍓 Food', animals: '🐢 Animals', horses: '🐴 Horses', pirates: '🏴‍☠️ Pirates',
+  nature: '🌻 Nature', winter: '⛄ Winter', things: '🎁 Things', other: '🐜 Other' };
+function levelGroups() {   // [{ label, items: [level index] }], empty groups left out
+  const byTheme = Store.data.group === 'theme', keys = Object.keys(THEME_LABELS);
+  const groups = (byTheme ? keys.map(k => THEME_LABELS[k]) : BANDS.map(b => b[1])).map(label => ({ label, items: [] }));
+  LEVELS.forEach((lv, i) => {
+    const score = (lv.meta && lv.meta.difficulty) || 0, t = keys.indexOf(themeOf(lv));
+    groups[byTheme ? (t < 0 ? keys.length - 1 : t) : BANDS.findIndex(b => score <= b[0])].items.push(i);
+  });
+  return groups.filter(g => g.items.length);
+}
+function nextLevel() {   // the next level in the order the picker shows
+  const order = levelGroups().flatMap(g => g.items);
+  return order[(order.indexOf(levelIdx) + 1) % order.length];
+}
 function showLevels() {
   const g = $('lvGrid'); g.innerHTML = '';
-  LEVELS.forEach((lv, i) => {
-    const b = document.createElement('button');
-    b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
-    b.textContent = lv.emoji || '🐜';
-    if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
-    b.onclick = () => { Sfx.pick(); loadLevel(i); };
-    g.appendChild(b);
+  let cur = null;
+  document.querySelectorAll('#lvTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === Store.data.group));
+  levelGroups().forEach(({ label, items }) => {
+    const head = document.createElement('div'), sec = document.createElement('div'), n = document.createElement('span');
+    head.className = 'lvHead'; head.setAttribute('role', 'heading'); head.setAttribute('aria-level', '2'); head.textContent = label;
+    n.textContent = items.filter(i => Store.data.done[LEVELS[i].id]).length + '/' + items.length; head.appendChild(n);
+    sec.className = 'lvSec';
+    items.forEach(i => {
+      const lv = LEVELS[i], b = document.createElement('button');
+      b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
+      b.textContent = lv.emoji || '🐜';
+      if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
+      b.onclick = () => { Sfx.pick(); loadLevel(i); };
+      if (i === levelIdx) cur = b;
+      sec.appendChild(b);
+    });
+    g.append(head, sec);
   });
   $('ovLevels').classList.remove('hidden');
-  const cur = g.children[levelIdx]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  if (cur) cur.scrollIntoView({ block: 'center' });
 }
 function undo() {
   if (!history.length) return;
@@ -736,12 +776,13 @@ cv.addEventListener('pointerdown', e => {
 document.addEventListener('pointerdown', () => Sfx.unlock(), { capture: true });
 $('bLevels').onclick = showLevels; $('lInfo').onclick = showInfo; $('iClose').onclick = () => $('ovInfo').classList.add('hidden'); $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
 $('ovLevels').addEventListener('click', e => { if (e.target.id === 'ovLevels') $('ovLevels').classList.add('hidden'); });
+document.querySelectorAll('#lvTabs button').forEach(b => { b.onclick = () => { Store.data.group = b.dataset.group; Store.save(); Sfx.pick(); showLevels(); }; });
 $('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); updateHud(); Sfx.pick(); };
 $('bSpeed').onclick = () => { Store.data.fast = !Store.data.fast; Store.save(); updateHud(); Sfx.pick(); };
 $('bUndo').onclick = undo; $('sUndo').onclick = undo;
 $('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = () => restart('replay');
 $('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra;
-$('wNext').onclick = () => { Sfx.pick(); loadLevel(levelIdx + 1); };
+$('wNext').onclick = () => { Sfx.pick(); loadLevel(nextLevel()); };
 $('wLevels').onclick = () => { $('ovWin').classList.add('hidden'); showLevels(); };
 function dbgShow() {
   $('dWalk').value = Dbg.walk; $('dGap').value = Dbg.gap; $('dChomp').value = Dbg.chomp;
