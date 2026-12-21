@@ -1,5 +1,5 @@
-# Batch 8: pirate pictures (pack 2), adapted from the 24x24 pixel "Pirate 36 piece pack".
-# Source, author and license: https://opengameart.org/content/pirate-36-piece-pack-24x24pixels
+# Batch 8: pirate pictures (pack 2), adapted from the 24x24 pixel "Pirate 36 piece pack" by woodsmoke (CC0).
+# Source: https://opengameart.org/content/pirate-36-piece-pack-24x24pixels
 # Colours reduced to 7 at most; an outline (and sometimes a second ring) was added to bury the inner colours.
 # add2 = scaled 2x, add1 = kept at 1x because the source is already 24 wide. Run dump.py with scale 1.
 from helpers import *

@@ -65,7 +65,7 @@ Suggested credit line:
 
 ## Third-party art
 
-The 34 pirate levels (art in `tools/art/batch8.py`) are adapted from the [Pirate 36 piece pack, 24x24 pixels](https://opengameart.org/content/pirate-36-piece-pack-24x24pixels) on OpenGameArt: colours were reduced and outlines added. These pictures are not covered by the license above; see the source page for their author and license.
+The 34 pirate levels (art in `tools/art/batch8.py`) are adapted from the [Pirate 36 piece pack, 24x24 pixels](https://opengameart.org/content/pirate-36-piece-pack-24x24pixels) by **woodsmoke** on OpenGameArt, released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain). Colours were reduced and outlines added. Thank you, woodsmoke!
 
 ## Disclaimer
 
