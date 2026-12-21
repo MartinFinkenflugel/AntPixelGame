@@ -40,7 +40,7 @@ The game counts players and solved puzzles with [GoatCounter](https://www.goatco
 
 An attempt starts when a level is loaded or restarted.
 
-Themes come from the `THEMES` map in `src/shell.html` (dutch, food, animals, nature, winter, things); a level's own `theme` field in `levels.js` overrides it.
+Themes come from the `THEMES` map in `src/shell.html` (dutch, food, animals, horses, pirates, nature, winter, things); a level's own `theme` field in `levels.js` overrides it. The level picker groups by the same themes, or by difficulty band (the `BANDS` list in `src/shell.html`).
 
 Nothing is sent from a local file, localhost or an automated browser. Counts made offline wait in a small queue and go out when the game is next online. The About panel shows the public totals (GoatCounter caches them for up to 4 hours); the full history is in the GoatCounter dashboard. The GoatCounter setting "Allow adding visitor counts on your website" must be on for the totals to show.
 
@@ -50,6 +50,8 @@ Nothing is sent from a local file, localhost or an automated browser. Counts mad
 python3 src/build.py
 ```
 Needs Python 3 and Node.
+
+The build stamps a version into the About panel, such as `2026-01-31 14:05 UTC · 1a2b3c4`: the build time and the last commit that changed `src/`, `engine.js` or `levels.js`. A `+` after the commit means the build also held source changes that were not committed yet. For a clean version, commit the sources first, then build and commit `index.html`.
 
 ## License
 

@@ -61,10 +61,16 @@
   .row .ib svg { width:38px; height:38px; }
   .ib.go { background:var(--accent); color:#fff; box-shadow:0 5px 0 #c85f1c; }
   #winPic { image-rendering:pixelated; border-radius:12px; background:#fffaf0; }
-  #lvGrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; max-height:70vh; min-height:0; overflow:auto; padding:8px 8px 10px 4px; }
-  .lv { width:68px; height:68px; font-size:38px; border-radius:20px; }
+  #lvTabs { display:flex; gap:4px; padding:4px; border-radius:16px; background:var(--btnEdge); align-self:stretch; }
+  #lvTabs button { flex:1; min-height:44px; border:0; border-radius:12px; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation; }
+  #lvTabs button[aria-pressed=true] { background:var(--btn); }
+  #lvGrid { min-height:0; width:min(316px, 100%); max-height:min(62vh, calc(100vh - 256px)); overflow:auto; padding:0 4px 10px; }
+  .lvHead { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; gap:12px; margin:0 -4px; padding:10px 6px 8px; background:var(--bg); font-size:16px; font-weight:800; }
+  .lvHead span { font-weight:600; opacity:.75; }
+  .lvSec { display:grid; grid-template-columns:repeat(4, minmax(0, 68px)); gap:12px; padding:4px 0 10px; }
+  .lv { width:100%; height:auto; aspect-ratio:1; font-size:min(38px, 10.5vw); border-radius:20px; }
   .lv.cur { outline:3px solid var(--accent); }
-  .lv .tick { position:absolute; right:-6px; top:-6px; width:26px; height:26px; border-radius:50%; background:#2e9e4f; color:#fff;
+  .lv .tick { position:absolute; right:-4px; top:-4px; width:26px; height:26px; border-radius:50%; background:#2e9e4f; color:#fff;
     display:grid; place-items:center; font-size:16px; font-weight:800; box-shadow:0 2px 0 #1e6e36; }
   .dbg { display:grid; grid-template-columns:1fr auto; gap:4px 8px; font-size:15px; }
   .dbg input { grid-column:1 / -1; width:100%; height:32px; accent-color:var(--accent); }
@@ -76,8 +82,8 @@
     background:var(--ink); color:#fff; padding:10px 16px; border-radius:14px; font-size:15px; z-index:20; pointer-events:none;
     transition:opacity .2s, transform .2s; max-width:90vw; text-align:center; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
   #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
-  @media (min-width:560px) { #lvGrid { grid-template-columns:repeat(6, 1fr); } }
-  @media (min-width:800px) { #lvGrid { grid-template-columns:repeat(8, 1fr); } }
+  @media (min-width:560px) { #lvGrid { width:476px; } .lvSec { grid-template-columns:repeat(6, minmax(0, 68px)); } }
+  @media (min-width:800px) { #lvGrid { width:636px; } .lvSec { grid-template-columns:repeat(8, minmax(0, 68px)); } }
   @media (min-width:700px) and (min-height:600px) { #lvl { font-size:34px; gap:8px; } #lvlTxt { font-size:16px; } #lvlNum { font-size:19px; } .info { max-width:460px; font-size:15px; } }
   @media (max-height:480px) { #ovWin .big { display:none; } }
   [hidden] { display:none !important; }
@@ -141,6 +147,10 @@
 </div></div>
 
 <div class="ov hidden" id="ovLevels"><div class="card">
+  <div id="lvTabs" role="group" aria-label="Group levels by">
+    <button data-group="difficulty">Difficulty</button>
+    <button data-group="theme">Theme</button>
+  </div>
   <div id="lvGrid"></div>
   <div class="row">
     <button class="ib" id="lInfo" aria-label="About and license"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg></button>
@@ -156,6 +166,7 @@
   <p id="iStats" style="font-weight:700;display:none"></p>
   <p>No ads, no accounts, no cookies. The game sends anonymous counts (a new player, a visit, a puzzle solved) to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data.</p>
   <p>Provided "as is", without warranty of any kind.</p>
+  <p id="iVersion" style="opacity:.7">Version: __VERSION__</p>
   <button class="ib go" id="iClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
 </div></div>
 
@@ -172,7 +183,7 @@
 // ================= storage =================
 const Store = {
   key: 'antpixels.v1',
-  data: { done: {}, mute: false, fast: false, extra: false, last: 0 },
+  data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty' },
   load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
 };
@@ -250,14 +261,16 @@ const Stats = {
   }
 };
 Stats.start();
-// Theme of each level, for popularity stats (and later, grouping). A level's own `theme` field wins.
+// Theme of each level, for popularity stats and for grouping in the level picker. A level's own `theme` field wins.
 const THEMES = {
   dutch: 'clog windmill stroopwafel cheese',
   food: 'banana carrot cherry strawberry icecream apple cupcake cake tomato watermelon pineapple orange egg donut kiwi sushi avocado burger lollipop cookie icelolly pizza',
-  animals: 'fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer horseface pony bridle unicorn chestnut friesian foal spotty pegasus parrot whaleatsea monkey kraken seagull',
+  animals: 'charlotte fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer parrot whaleatsea monkey kraken seagull',
+  horses: 'horseface pony bridle unicorn chestnut friesian foal spotty pegasus rockinghorse carousel hobbyhorse chessknight horseshoe saddle rosette stable trailer ridingboot',
+  pirates: 'pirate cannon treasure deckhand swordpirate mermaid pirateship treasuremap pirateflag explorerkit anchor quill bottles barrel blackship treasureship admiral plank skullcaptain bonepirate raft',
   nature: 'tulip mushroom sun star planet sunflower moon rainbow shell palmtree jungle beach cave whirlpool lightning volcano mountain',
   winter: 'xmastree snowman',
-  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart rockinghorse carousel hobbyhorse chessknight horseshoe saddle rosette stable trailer ridingboot pirate cannon treasure deckhand swordpirate mermaid pirateship treasuremap pirateflag explorerkit anchor quill bottles barrel blackship treasureship admiral plank skullcaptain bonepirate raft'
+  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart'
 };
 const THEME_OF = {};
 Object.keys(THEMES).forEach(t => THEMES[t].split(' ').forEach(id => { THEME_OF[id] = t; }));
@@ -561,9 +574,10 @@ function spawnAnt(k, slot, cellIdx, at) {
 // ---- ant paths: walk on open cells and on a ring of cells just outside the picture, never through blocks ----
 // grid with a 1-cell ring: g = (y+1)*(w+2) + (x+1)
 function ringXY(g) { const w2 = view.w + 2, gx = g % w2 - 1, gy = ((g / w2) | 0) - 1; return [L.bx + (gx + 0.5) * L.cell, L.by + (gy + 0.5) * L.cell]; }
-function bfs(starts, isGoal, open) {
-  const w2 = view.w + 2, h2 = view.h + 2, prev = new Int32Array(w2 * h2).fill(-2), q = [];
-  for (const g of starts) { prev[g] = -1; q.push(g); }
+// open(g, d) says if cell g can be entered by an ant that has walked d px by then; d starts at d0.
+function bfs(starts, isGoal, open, d0) {
+  const w2 = view.w + 2, h2 = view.h + 2, prev = new Int32Array(w2 * h2).fill(-2), dist = new Float32Array(w2 * h2), q = [];
+  for (const g of starts) { prev[g] = -1; dist[g] = d0 || 0; q.push(g); }
   for (let qi = 0; qi < q.length; qi++) {
     const g = q[qi];
     if (isGoal(g)) { const out = []; for (let x = g; x >= 0; x = prev[x]) out.push(x); return out.reverse(); }
@@ -572,9 +586,10 @@ function bfs(starts, isGoal, open) {
       if (!dx && !dy) continue;
       const nx = gx + dx, ny = gy + dy; if (nx < 0 || ny < 0 || nx >= w2 || ny >= h2) continue;
       const n = ny * w2 + nx; if (prev[n] !== -2) continue;
-      if (!open(n) && !isGoal(n)) continue;
-      if (dx && dy && (!open(gy * w2 + nx) || !open(ny * w2 + gx))) continue;   // no squeezing past block corners
-      prev[n] = g; q.push(n);
+      const d = dist[g] + L.cell * (dx && dy ? Math.SQRT2 : 1);
+      if (!open(n, d) && !isGoal(n)) continue;
+      if (dx && dy && (!open(gy * w2 + nx, d) || !open(ny * w2 + gx, d))) continue;   // no squeezing past block corners
+      prev[n] = g; dist[n] = d; q.push(n);
     }
   }
   return null;
@@ -597,22 +612,26 @@ function claimMap() {
 }
 // An ant may leave once there is a route to its block over open cells and over blocks that other ants
 // have claimed, as long as each claimed block on the route will be gone before this ant gets there.
+// If its own block is still shut in, it swaps with a waiting ant of the same colour whose block can be reached:
+// blocks of one colour are interchangeable, so tiles of the same colour send their ants side by side.
 function tryLeave(a, claims) {
   const w = view.w, h = view.h, w2 = w + 2, sp = speed(), v = walkV();
   const cellOf = g => { const x = g % w2 - 1, y = ((g / w2) | 0) - 1; return x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x; };
-  const open = g => { const i = cellOf(g); return i < 0 || vcells[i] == null || claims.has(i); };
+  const open = (g, d) => { const i = cellOf(g); return i < 0 || vcells[i] == null || (claims.has(i) && claims.get(i) <= d / v / sp); };
   const [sx, sy] = slotXY(a.k), ring = (p, o, n) => Math.max(0, Math.min(n - 1, Math.round((p - o) / L.cell - 0.5) + 1));
   // step onto the ring where it is nearest to the slot: below the picture, or on its right in landscape
-  const from = L.wide ? ring(sy, L.by, h + 2) * w2 + w2 - 1 : (h + 1) * w2 + ring(sx, L.bx, w2);
-  const goal = cellToG(a.cellIdx), p = bfs([from], g => g === goal, open);
-  if (!p) return false;
-  const pts = p.map(ringXY); let d = 0, x = sx, y = sy;
-  for (let k = 0; k < p.length; k++) {
-    d += Math.hypot(pts[k][0] - x, pts[k][1] - y); x = pts[k][0]; y = pts[k][1];
-    const i = cellOf(p[k]);
-    if (i >= 0 && i !== a.cellIdx && vcells[i] != null && claims.get(i) > d / v / sp) return false;
+  const start = L.wide ? ring(sy, L.by, h + 2) * w2 + w2 - 1 : (h + 1) * w2 + ring(sx, L.bx, w2), [rx, ry] = ringXY(start), d0 = Math.hypot(rx - sx, ry - sy), own = cellToG(a.cellIdx);
+  let p = bfs([start], g => g === own, open, d0);
+  if (!p) {
+    const others = new Map();   // block (as g) -> the waiting ant of this colour that was going to eat it
+    for (const b of ants) if (b !== a && b.phase === 0 && b.c === a.c) others.set(cellToG(b.cellIdx), b);
+    if (others.size) p = bfs([start], g => others.has(g), open, d0);
+    if (!p) return false;
+    const b = others.get(p[p.length - 1]), mine = [a.cellIdx, a.tx, a.ty];
+    a.cellIdx = b.cellIdx; a.tx = b.tx; a.ty = b.ty;
+    [b.cellIdx, b.tx, b.ty] = mine;
   }
-  a.path = pts;
+  a.path = p.map(ringXY);
   return true;
 }
 function pathOut(a) {    // carry the block back out to the ring, then off the nearest side
@@ -752,18 +771,46 @@ function showInfo() {
     $('iStats').style.display = '';
   }).catch(() => {});
 }
+// Level picker groups. Difficulty bands use the baked score (see docs/level-generation-guide.md):
+// up to 100 = how often random play fails, +100 for each simple strategy that also loses.
+const BANDS = [[29, '🌱 Easy'], [100, '🙂 Medium'], [200, '🤔 Hard'], [299, '🔥 Very hard'], [Infinity, '🌋 Extreme']];
+const THEME_LABELS = { dutch: '🌷 Dutch', food: '🍓 Food', animals: '🐢 Animals', horses: '🐴 Horses', pirates: '🏴‍☠️ Pirates',
+  nature: '🌻 Nature', winter: '⛄ Winter', things: '🎁 Things', other: '🐜 Other' };
+function levelGroups() {   // [{ label, items: [level index] }], empty groups left out
+  const byTheme = Store.data.group === 'theme', keys = Object.keys(THEME_LABELS);
+  const groups = (byTheme ? keys.map(k => THEME_LABELS[k]) : BANDS.map(b => b[1])).map(label => ({ label, items: [] }));
+  LEVELS.forEach((lv, i) => {
+    const score = (lv.meta && lv.meta.difficulty) || 0, t = keys.indexOf(themeOf(lv));
+    groups[byTheme ? (t < 0 ? keys.length - 1 : t) : BANDS.findIndex(b => score <= b[0])].items.push(i);
+  });
+  return groups.filter(g => g.items.length);
+}
+function nextLevel() {   // the next level in the order the picker shows
+  const order = levelGroups().flatMap(g => g.items);
+  return order[(order.indexOf(levelIdx) + 1) % order.length];
+}
 function showLevels() {
   const g = $('lvGrid'); g.innerHTML = '';
-  LEVELS.forEach((lv, i) => {
-    const b = document.createElement('button');
-    b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
-    b.textContent = lv.emoji || '🐜';
-    if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
-    b.onclick = () => { Sfx.pick(); loadLevel(i); };
-    g.appendChild(b);
+  let cur = null;
+  document.querySelectorAll('#lvTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === Store.data.group));
+  levelGroups().forEach(({ label, items }) => {
+    const head = document.createElement('div'), sec = document.createElement('div'), n = document.createElement('span');
+    head.className = 'lvHead'; head.setAttribute('role', 'heading'); head.setAttribute('aria-level', '2'); head.textContent = label;
+    n.textContent = items.filter(i => Store.data.done[LEVELS[i].id]).length + '/' + items.length; head.appendChild(n);
+    sec.className = 'lvSec';
+    items.forEach(i => {
+      const lv = LEVELS[i], b = document.createElement('button');
+      b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
+      b.textContent = lv.emoji || '🐜';
+      if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
+      b.onclick = () => { Sfx.pick(); loadLevel(i); };
+      if (i === levelIdx) cur = b;
+      sec.appendChild(b);
+    });
+    g.append(head, sec);
   });
   $('ovLevels').classList.remove('hidden');
-  const cur = g.children[levelIdx]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  if (cur) cur.scrollIntoView({ block: 'center' });
 }
 function undo() {
   if (!history.length) return;
@@ -804,12 +851,13 @@ cv.addEventListener('pointerdown', e => {
 document.addEventListener('gesturestart', e => e.preventDefault());   // iOS ignores user-scalable=no: block pinch zoom
 $('bLevels').onclick = showLevels; $('lInfo').onclick = showInfo; $('iClose').onclick = () => $('ovInfo').classList.add('hidden'); $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
 $('ovLevels').addEventListener('click', e => { if (e.target.id === 'ovLevels') $('ovLevels').classList.add('hidden'); });
+document.querySelectorAll('#lvTabs button').forEach(b => { b.onclick = () => { Store.data.group = b.dataset.group; Store.save(); Sfx.pick(); showLevels(); }; });
 $('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); updateHud(); Sfx.pick(); };
 $('bSpeed').onclick = () => { Store.data.fast = !Store.data.fast; Store.save(); updateHud(); Sfx.pick(); };
 $('bUndo').onclick = undo; $('sUndo').onclick = undo;
 $('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = () => restart('replay');
 $('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra;
-$('wNext').onclick = () => { Sfx.pick(); loadLevel(levelIdx + 1); };
+$('wNext').onclick = () => { Sfx.pick(); loadLevel(nextLevel()); };
 $('wLevels').onclick = () => { $('ovWin').classList.add('hidden'); showLevels(); };
 function dbgShow() {
   $('dWalk').value = Dbg.walk; $('dGap').value = Dbg.gap; $('dChomp').value = Dbg.chomp;
@@ -842,7 +890,7 @@ if (window.ResizeObserver) new ResizeObserver(relayout).observe(cv);
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // test hook for automated checks
-window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, A, L: () => L };
+window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };
 
 if (!LEVELS.length) { document.body.innerHTML = '<div class="big" style="padding:40px;text-align:center">🐜❓</div>'; return; }
 loadLevel(levelIdx);
