@@ -5,6 +5,7 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 - **Play:** open `index.html` in a browser.
 - **Offline / Home Screen:** open the GitHub Pages site once while online, then use Share > Add to Home Screen (iPad/iPhone) or Install app (Android Chrome). It then starts and plays without internet. When online it always loads the newest version.
 - **Plan:** [docs/game-plan.md](docs/game-plan.md)
+- **Making new levels (guide for AI):** [docs/level-generation-guide.md](docs/level-generation-guide.md)
 
 ## Layout
 
