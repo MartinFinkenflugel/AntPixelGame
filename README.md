@@ -50,6 +50,8 @@ python3 src/build.py
 ```
 Needs Python 3 and Node.
 
+The build stamps a version into the About panel, such as `2026-01-31 14:05 UTC · 1a2b3c4`: the build time and the last commit that changed `src/`, `engine.js` or `levels.js`. A `+` after the commit means the build also held source changes that were not committed yet. For a clean version, commit the sources first, then build and commit `index.html`.
+
 ## License
 
 Ant Pixel Game is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (Creative Commons Attribution-NonCommercial 4.0 International). See [LICENSE](LICENSE) for the full text.
