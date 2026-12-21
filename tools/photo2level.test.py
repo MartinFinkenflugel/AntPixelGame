@@ -1,0 +1,102 @@
+"""Tests for photo2level.py: python3 tools/photo2level.test.py"""
+import io, os, sys, tempfile, unittest, zipfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from PIL import Image, ImageDraw
+import photo2level as p2l
+
+
+def fruit(bg=(210, 208, 200, 255)):
+    """A red fruit with a green leaf, a highlight and two yellow seeds, drawn as a photo-sized image."""
+    im = Image.new('RGBA', (600, 800), bg)
+    d = ImageDraw.Draw(im)
+    d.ellipse((100, 200, 500, 700), fill=(205, 35, 40))
+    d.rectangle((250, 100, 350, 260), fill=(60, 140, 60))
+    d.ellipse((160, 300, 280, 440), fill=(245, 235, 235))
+    for x, y in ((380, 400), (300, 560)):
+        d.ellipse((x - 30, y - 30, x + 30, y + 30), fill=(250, 215, 60))
+    return im
+
+
+class Photo2Level(unittest.TestCase):
+    def picture(self, im, **opts):
+        im.thumbnail((p2l.WORK, p2l.WORK))
+        return p2l.convert(im, **opts)
+
+    def check(self, palette, rows):
+        self.assertEqual(len({len(r) for r in rows}), 1)
+        self.assertEqual(set(''.join(rows)) - {'.'}, set(palette))
+        self.assertLessEqual(len(rows[0]), p2l.MAX_COLS)
+        self.assertLessEqual(sum(len(r) - r.count('.') for r in rows), p2l.MAX_BLOCKS)
+
+    def test_background_removed_and_details_kept(self):
+        palette, rows = self.picture(fruit())
+        self.check(palette, rows)
+        self.assertEqual(len(palette), 5)       # outline, red, green, white, yellow
+        self.assertEqual(rows[0][0], '.')
+        self.assertEqual(len(p2l.buried(rows)), 4)
+
+    def test_transparent_background(self):
+        palette, rows = self.picture(fruit((0, 0, 0, 0)))
+        self.check(palette, rows)
+        self.assertEqual(len(palette), 5)
+
+    def test_scale_2_makes_2x2_blocks(self):
+        palette, rows = self.picture(fruit(), scale=2)
+        self.check(palette, rows)
+        self.assertEqual(rows[0::2], rows[1::2])
+        self.assertTrue(all(r[0::2] == r[1::2] for r in rows))
+
+    def test_same_photo_gives_same_picture(self):
+        self.assertEqual(self.picture(fruit()), self.picture(fruit()))
+
+    def test_plain_image_has_no_subject(self):
+        with self.assertRaises(ValueError):
+            self.picture(Image.new('RGBA', (300, 300), 'white'))
+
+    def test_enclosed_pocket_does_not_count_as_outside(self):
+        self.assertEqual(p2l.buried(['aaaaa', 'abbba', 'ab.ba', 'abbba', 'aaaaa']), ['b'])
+
+    def sprite(self, k=1):
+        art = ['.kkkkkk.', 'krrrrrrk', 'krwrrgrk', 'krrrrrrk', 'krryyrrk', '.kkkkkk.']
+        hexes = {'k': (20, 20, 20), 'r': (220, 40, 40), 'w': (255, 255, 255), 'g': (40, 160, 60), 'y': (250, 210, 60)}
+        im = Image.new('RGBA', (10, 8), (0, 0, 0, 0))
+        for y, row in enumerate(art):
+            for x, c in enumerate(row):
+                if c != '.':
+                    im.putpixel((x + 1, y + 1), hexes[c] + (255,))
+        return art, im.resize((10 * k, 8 * k), Image.NEAREST)
+
+    def test_pixel_art_keeps_its_exact_pixels(self):
+        for k in (1, 12):                       # as drawn, and saved enlarged
+            art, im = self.sprite(k)
+            data = io.BytesIO()
+            im.save(data, 'PNG')
+            palette, rows = p2l.convert(p2l.load(data))
+            self.assertEqual(len(palette), 5)   # it has an outline already, so none is added
+            back = [r[::3] for r in rows[::3]]  # shown at scale 3
+            pairs = {(a, b) for r, q in zip(art, back) for a, b in zip(r, q)}
+            self.assertEqual((len(back), len(back[0]), len(pairs)), (6, 8, 6))
+
+    def test_zip(self):
+        _, im = self.sprite()
+        png = io.BytesIO()
+        im.save(png, 'PNG')
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'pack.zip')
+            with zipfile.ZipFile(path, 'w') as z:
+                for name in ('a/Red Fox_1.png', 'b/red-fox-1.png', '../owl.PNG', '__MACOSX/._owl.png', 'license.txt'):
+                    z.writestr(name, png.getvalue())
+            self.assertEqual([i[:2] for i in p2l.read_zip(path) if i[0] != 'owl'], [('red-fox-1', 'Red fox 1'), ('red-fox-1-2', 'Red fox 1')])
+            self.assertEqual(len(p2l.read_zip(path)), 3)
+            self.assertEqual(os.listdir(d), ['pack.zip'])
+
+    def test_insert_keeps_hardness_order(self):
+        level = lambda i, h: '  {\n    id: "%s",\n    hard: { score: %d, randomFail: 1 },\n  },\n' % (i, h)
+        source = 'const LEVELS = [\n' + level('a', 40) + level('b', 90) + '];\n'
+        for h, order in ((10, 'xab'), (40, 'axb'), (90, 'abx')):
+            out = p2l.insert(source, level('x', h), h)
+            self.assertEqual(''.join(c for c in out.split('"')[1::2]), order)
+
+
+if __name__ == '__main__':
+    unittest.main()

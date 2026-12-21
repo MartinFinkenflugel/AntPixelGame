@@ -5,7 +5,7 @@
 const path = require('path'), dir = path.resolve(process.argv[2]);
 const E = require(path.join(dir, 'engine.js')), { LEVELS } = require(path.join(dir, 'levels.js'));
 const t0 = Date.now(), gen = [], fixed = [], fails = [];
-const pub = (lv, stacks, meta) => ({ id: lv.id, name: lv.name, palette: lv.palette, rows: lv.rows, stacks, meta });
+const pub = (lv, stacks, meta) => ({ id: lv.id, name: lv.name, theme: lv.theme, palette: lv.palette, rows: lv.rows, stacks, meta });
 LEVELS.forEach((lv, i) => {
   const src = Object.assign({}, lv, { grid: lv.rows });
   try {
