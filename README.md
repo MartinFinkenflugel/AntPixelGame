@@ -21,6 +21,7 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 | `sw.js`, `manifest.webmanifest`, `*.png` | Offline cache (network first, cached copy when offline), Home Screen manifest and icons |
 | `tools/make-icons.js` | Draws the app icons |
 | `src/shell.html` | UI, rendering, audio, storage |
+| `tools/show-opener.js` | Checks that no level starts blind; `--write` swaps tiles so a big opening tile is in sight |
 | `src/bake.js`, `src/build.py` | Build: bakes verified stacks and inlines everything into `index.html` |
 
 ## Stats
