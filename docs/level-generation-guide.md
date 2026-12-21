@@ -39,7 +39,7 @@ Every level is one object in the `LEVELS` array in `levels.js`. The engine docum
 | --- | --- |
 | `id` | Unique, lowercase, no spaces. Used in stats event names, so never rename an existing one. |
 | `name` | Short display name, 1 to 3 words. |
-| `emoji` | One emoji that matches the picture. |
+| `emoji` | Optional label for the source file. The game shows a small version of the picture instead. |
 | `palette` | One lowercase letter per colour mapped to a hex colour. Never use `.` as a key. |
 | `rows` | All rows the same length. `.` is empty; every other character must be in `palette`. |
 | `pack` | `2` for the big, hard levels (all new levels). |
@@ -124,8 +124,8 @@ Steps 4 to 6 are mechanical and must be run, not reasoned about.
 `tools/photo2level.py` does steps 3 to 5 from a picture file (needs Python 3 with Pillow, and Node):
 
 ```
-python3 tools/photo2level.py mug.jpg --id mug --name "Red mug" --emoji ☕ --no-stacks   # draw only, fast
-python3 tools/photo2level.py mug.jpg --id mug --name "Red mug" --emoji ☕ --insert      # stacks + levels.js
+python3 tools/photo2level.py mug.jpg --id mug --name "Red mug" --no-stacks   # draw only, fast
+python3 tools/photo2level.py mug.jpg --id mug --name "Red mug" --insert      # stacks + levels.js
 ```
 
 It cuts out the background, reduces the colours, adds a dark outline, picks the biggest size within 44 columns and 1080 blocks, prints the grid and which colours are buried, then keeps the hardest layout from `tools/hardgen.js`. **Always look at the preview** in `photo-levels/<id>.png` (git-ignored) before using `--insert`, then continue with steps 6 to 8.
@@ -137,7 +137,7 @@ python3 tools/photo2level.py sprites.zip --theme animals --no-stacks            
 python3 tools/photo2level.py sprites.zip --theme animals --only fox,owl --insert     # add the good ones
 ```
 
-Images up to 64 pixels, also when saved enlarged, count as pixel art: they keep their exact pixels at the biggest scale that fits (1x to 3x), and get an outline only if they have no dark one. Fix the emoji and names in `levels.js` afterwards; a zip gives every level the same `--emoji`. Sprite sheets (many sprites in one image) are not split. Check the pack's licence and credit the artist in the README's Third-party art section.
+Images up to 64 pixels, also when saved enlarged, count as pixel art: they keep their exact pixels at the biggest scale that fits (1x to 3x), and get an outline only if they have no dark one. Fix the names in `levels.js` afterwards. Sprite sheets (many sprites in one image) are not split. Check the pack's licence and credit the artist in the README's Third-party art section.
 
 | If the preview shows | Try |
 | --- | --- |

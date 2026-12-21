@@ -73,7 +73,7 @@ Next time, start with `cd AntPixelGame` and `git pull`.
 **2. Draw the picture.** This takes a second and changes nothing in the game:
 
 ```
-python3 tools/photo2level.py ~/Pictures/mug.jpg --id mug --name "Red mug" --emoji ☕ --no-stacks
+python3 tools/photo2level.py ~/Pictures/mug.jpg --id mug --name "Red mug" --no-stacks
 xdg-open photo-levels/mug.png
 ```
 
@@ -90,12 +90,12 @@ xdg-open photo-levels/all.png
 
 ```
 git switch -c add-mug
-python3 tools/photo2level.py ~/Pictures/mug.jpg --id mug --name "Red mug" --emoji ☕ --insert
+python3 tools/photo2level.py ~/Pictures/mug.jpg --id mug --name "Red mug" --insert
 node engine.test.js && python3 src/build.py
 xdg-open index.html
 ```
 
-For a zip, pick the good ones with `--only fox,owl` (the names shown in `all.png`), then correct their names and emoji in `levels.js` and build again.
+For a zip, pick the good ones with `--only fox,owl` (the names shown in `all.png`), then correct their names in `levels.js` and build again.
 
 **4. Keep it or undo it.** To undo everything: `git restore levels.js index.html`. To keep it, open a pull request as described below.
 

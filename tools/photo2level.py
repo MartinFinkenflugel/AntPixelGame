@@ -2,7 +2,7 @@
 """Turn a photo or image into a hard (pack 2) level: background removal, palette-reduced
 pixel grid, then solver-verified stacks from engine.js via tools/hardgen.js.
 
-  python3 tools/photo2level.py mug.jpg --id mug --name "Red mug" --emoji ☕
+  python3 tools/photo2level.py mug.jpg --id mug --name "Red mug"
 
 A zip of pixel art gives one level per image, with ids and names taken from the file names:
 
@@ -374,11 +374,11 @@ def hardest_layout(level, out, tries):
 
 def entry(level, best):
     q = lambda s: json.dumps(s, ensure_ascii=False)
-    theme = ' theme: %s,' % q(level['theme']) if level.get('theme') else ''
+    extra = ''.join(' %s: %s,' % (k, q(level[k])) for k in ('emoji', 'theme') if level.get(k))
     js = lambda b: 'true' if b else 'false'
     return '\n'.join([
         '  {',
-        '    id: %s, name: %s, emoji: %s, pack: 2,%s' % (q(level['id']), q(level['name']), q(level['emoji']), theme),
+        '    id: %s, name: %s, pack: 2,%s' % (q(level['id']), q(level['name']), extra),
         '    palette: {%s},' % ', '.join('%s: %s' % (k, q(v)) for k, v in level['palette'].items()),
         '    rows: [', *('      %s,' % q(r) for r in level['rows']), '    ],',
         '    stacks: %s,' % q(best['stacks']),
@@ -459,7 +459,7 @@ def main():
     ap.add_argument('image', help='an image, or a .zip of images')
     ap.add_argument('--id', help='unique, lowercase letters, digits and dashes (zip: taken from the file names)')
     ap.add_argument('--name', help='1 to 3 words (zip: taken from the file names)')
-    ap.add_argument('--emoji', help='one emoji; a zip uses it for every level (default there: 🖼️)')
+    ap.add_argument('--emoji', help='optional label in levels.js; the game does not show it')
     ap.add_argument('--only', help='zip: just these ids, comma-separated')
     ap.add_argument('--theme', choices='dutch food animals nature winter things'.split())
     ap.add_argument('--colors', type=int, default=6, help='most colours, outline included (4 to 7, default 6)')
@@ -480,8 +480,8 @@ def main():
         ap.error('--id, --name and --crop are for one image, not a zip')
     if a.only and not zipped:
         ap.error('--only is for a zip')
-    if not zipped and not (a.id and a.name and a.emoji):
-        ap.error('--id, --name and --emoji are required')
+    if not zipped and not (a.id and a.name):
+        ap.error('--id and --name are required')
     if not zipped and not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', a.id):
         ap.error('--id: use lowercase letters, digits and dashes')
     if not 4 <= a.colors <= 7:
@@ -501,7 +501,6 @@ def main():
     if not zipped:
         make_level(a, a.image, a.id, a.name)
     else:
-        a.emoji = a.emoji or '🖼️'
         items, done, failed = read_zip(a.image), [], []
         if a.only:
             want = set(a.only.split(','))
@@ -522,7 +521,7 @@ def main():
         if failed:
             sys.exit('failed:\n  ' + '\n  '.join(failed))
     if a.insert:
-        print('now check name and emoji in levels.js, then run: node engine.test.js && python3 src/build.py')
+        print('now check the name in levels.js, then run: node engine.test.js && python3 src/build.py')
 
 
 if __name__ == '__main__':

@@ -5,7 +5,7 @@
 const path = require('path'), dir = path.resolve(process.argv[2]);
 const E = require(path.join(dir, 'engine.js')), { LEVELS } = require(path.join(dir, 'levels.js'));
 const t0 = Date.now(), gen = [], fixed = [], fails = [];
-const pub = (lv, stacks, meta) => ({ id: lv.id, name: lv.name, emoji: lv.emoji, theme: lv.theme, palette: lv.palette, rows: lv.rows, stacks, meta });
+const pub = (lv, stacks, meta) => ({ id: lv.id, name: lv.name, theme: lv.theme, palette: lv.palette, rows: lv.rows, stacks, meta });
 LEVELS.forEach((lv, i) => {
   const src = Object.assign({}, lv, { grid: lv.rows });
   try {
@@ -25,5 +25,5 @@ LEVELS.forEach((lv, i) => {
 gen.sort((a, b) => a.meta.difficulty - b.meta.difficulty || a.meta.blocks - b.meta.blocks);
 const out = gen.concat(fixed);
 console.error('baked', out.length, 'levels in', Date.now() - t0, 'ms', fails.length ? 'FAILED: ' + fails.join('; ') : '');
-out.forEach(l => console.error(' ', l.emoji, l.id, JSON.stringify(l.meta)));
+out.forEach(l => console.error(' ', l.id, JSON.stringify(l.meta)));
 process.stdout.write('window.LEVELS = ' + JSON.stringify(out) + ';\n');
