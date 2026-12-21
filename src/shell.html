@@ -38,6 +38,7 @@
   .ib.on { background:#ffe2c7; box-shadow:0 4px 0 #f0a56b; }
   .ib:disabled { opacity:.35; }
   .ib.flash { animation:flash .5s 3; }
+  .ib[data-back]::after { content:attr(data-back); position:absolute; top:-8px; right:-8px; min-width:24px; height:24px; padding:0 5px; box-sizing:border-box; border-radius:12px; background:#e5484d; color:#fff; font:800 14px/24px system-ui,sans-serif; text-align:center; }
   .ib.busy svg { animation:spin 1s linear infinite; }
   @keyframes flash { 50% { background:#ffd0a6; transform:scale(1.12); } }
   @keyframes spin { to { transform:rotate(360deg); } }
@@ -521,7 +522,7 @@ function syncVisual() {
 function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
   Store.data.last = levelIdx; Store.save();
-  state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = [];
+  state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = []; showBack(0);
   L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
 }
 
@@ -544,7 +545,7 @@ function doTap(i) {
   const u = vslots.findIndex(vfree);
   const res = tile && u >= 0 ? A.tap(prev, i) : null;
   if (!res) { Sfx.deny(); buzz(30); deny = performance.now(); kick(); return; }
-  history.push(prev); state = res.state; view = A.view(state); hint = -1;
+  history.push(prev); state = res.state; view = A.view(state); hint = -1; showBack(0);
   Stats.played(level);
   Sfx.pick(); buzz(12);
   const place = res.events.find(e => e.type === 'place'), si = u, now = performance.now();
@@ -816,16 +817,30 @@ function undo() {
   if (!history.length) return;
   Sfx.undo(); buzz(10); Stats.undid(level);
   state = history.pop(); queue = []; hint = -1; animating = false;
+  showBack(Math.max(0, back - 1));
   hideOverlays(); syncVisual(); updateHud();
 }
 function restart(after) { Stats.restarted(level, typeof after === 'string' ? after : ''); Sfx.undo(); loadLevel(levelIdx); }
+// When no win is possible any more, the hint button points at Undo and shows how many undos lead back to a
+// position that can still be won. The number counts down with each undo.
+let back = 0;
+function showBack(n) {
+  back = n;
+  const u = $('bUndo');
+  if (n) u.dataset.back = n; else delete u.dataset.back;
+  u.setAttribute('aria-label', n ? 'Undo ' + n + (n === 1 ? ' step' : ' steps') + ' to be able to win' : 'Undo');
+}
+function undosToWinnable() {
+  for (let n = 1; n <= history.length; n++) if (A.hint(history[history.length - n]) >= 0) return n;
+  return 0;
+}
 function askHint() {
   const b = $('bHint'); b.classList.add('busy');
   setTimeout(() => {
     let h = -1; try { h = A.hint(state); } catch (e) {}
     b.classList.remove('busy');
     if (h >= 0) { hint = h; Sfx.hint(); kick(); }
-    else { Sfx.deny(); const u = $('bUndo'); u.classList.remove('flash'); void u.offsetWidth; u.classList.add('flash'); }
+    else { Sfx.deny(); showBack(undosToWinnable()); const u = $('bUndo'); u.classList.remove('flash'); void u.offsetWidth; u.classList.add('flash'); }
   }, 30);
 }
 function toggleExtra() {
@@ -834,7 +849,7 @@ function toggleExtra() {
   const n = A.setSlots(state, want);
   if (!n) { Sfx.deny(); const b = $('bExtra'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
   Store.data.extra = !Store.data.extra; Store.save();
-  history.push(state); state = n; Sfx.land(); syncVisual(); updateHud();
+  history.push(state); state = n; hint = -1; showBack(0); Sfx.land(); syncVisual(); updateHud();
   const st = A.status(state); if (st === 'won') showWin();
 }
 

@@ -105,6 +105,18 @@ test('waiting tile resumes later and multiple colours chain', function () {
   assert.strictEqual(E.status(c.state), 'won');
 });
 
+test('hint skips tiles that would only wait in a slot', function () {
+  // red is walled in by blue: tapping red first is winnable but useless
+  var s = E.createState({ grid: ['bbb', 'brb', 'bbb', 'ggg'], palette: { b: '#00f', r: '#f00', g: '#0f0' },
+    stacks: [['r1'], ['b8'], ['g3']] });
+  assert.notStrictEqual(E.hint(s), 0);
+  // the outline is at the bottom of the second stack: go straight for it
+  s = E.createState({ grid: ['kkkk', 'kryk', 'kkkk'], palette: { k: '#000', r: '#f00', y: '#ff0' },
+    stacks: [['r1'], ['y1', 'k10']] });
+  assert.strictEqual(E.hint(s), 1);
+  assert.strictEqual(E.hint(E.applyMove(s, 1).state), 1);
+});
+
 test('solver finds a line and hint is its first move', function () {
   // 3 slots; three waiting tiles before blue would clog them
   var lvl = { grid: ['bbbb', 'brgb', 'bbbb'], palette: PAL };
