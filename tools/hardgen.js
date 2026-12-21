@@ -4,7 +4,7 @@
 // so the 50 levels climb steadily in hardness, and order them by that measured hardness.
 const E=require(require('path').join(__dirname,'..','engine.js')); const {greedy}=require('./greedy.js');
 const fs=require('fs'); const L=JSON.parse(fs.readFileSync(process.argv[2]));
-const GEN={maxTaps:40,budgetSec:420,animSecPerBlock:0.2,thinkSecPerTap:3};
+const GEN={maxTaps:40,budgetSec:420,animSecPerBlock:0.2,thinkSecPerTap:3,opener:true};
 const res=[];
 L.forEach((lv,i)=>{
   const lvl=Object.assign({},lv,{grid:lv.rows}); const cands=[]; const t0=Date.now();

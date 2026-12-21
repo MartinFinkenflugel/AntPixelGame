@@ -83,12 +83,19 @@
  *   hint(state, opts)            -> stackIdx or -1 (winning line that eats soonest)
  *   randomPlayouts(state, {playouts=200, seed=1}) -> win rate 0..1
  *
+ *   openerShown(state)           -> bool: one of the visible tiles (top two of each stack)
+ *                                   can eat right now and is a big one: at least half
+ *                                   the biggest such tile anywhere in the stacks
+ *   showOpener(state, stacks)    -> [{stacks, count, pos}]: the layouts one swap away that
+ *                                   put a big opener in sight (solvability not checked)
+ *
  *  Level pipeline:
  *   generateTiles(level, opts)   -> result (see below)
  *       opts: seed=1, stacks (3|4, default 3 if <=12 tiles else 4), slots=5,
  *             maxTaps=25, maxAttempts=300, candidates=6 (16 with target),
  *             target (0..100 desired difficulty score; default: easiest),
  *             playouts=200, maxNodes=100000,
+ *             opener=false (true: swap a tile when no big opener is in sight),
  *             thinkSecPerTap=3, animSecPerBlock=0.35, budgetSec=180
  *       result: {ok, reason?, stacks:[['r5',...],...], solution:[stackIdx],
  *                taps, blocks, difficulty:{score 0..100, winRate, deadEndRatio},
@@ -501,6 +508,43 @@
     return wins / n;
   }
 
+  // ------------------------------------------------------------- opening --
+  var SHOWN = 2;   // tiles the player sees per stack: the top one and the one below it
+
+  // Tiles whose colour can be eaten right now, biggest first: [{stack, pos, count}], pos 0 = top of the stack.
+  function openers(s) {
+    var open = s.lv.colors.map(function (_, ci) { return findFood(s, ci) >= 0; }), out = [];
+    s.stacks.forEach(function (ids, i) {
+      for (var p = s.tops[i]; p < ids.length; p++) {
+        var t = s.tiles[ids[p]];
+        if (open[t.color]) out.push({ stack: i, pos: p - s.tops[i], count: t.count });
+      }
+    });
+    return out.sort(function (a, b) { return b.count - a.count; });
+  }
+
+  // Players should not start blind: a big tile that can eat straight away must be in sight.
+  function openerShown(s) {
+    var all = openers(s);
+    return all.some(function (o) { return o.pos < SHOWN && o.count * 2 >= all[0].count; });
+  }
+
+  // Every layout that differs from `stacks` by swapping one big opener with a visible tile.
+  function showOpener(s, stacks) {
+    var all = openers(s), out = [];
+    all.forEach(function (o) {
+      if (o.pos < SHOWN || o.count * 2 < all[0].count) return;
+      stacks.forEach(function (st, i) {
+        for (var p = 0; p < Math.min(SHOWN, st.length); p++) {
+          var copy = stacks.map(function (x) { return x.slice(); });
+          copy[i][p] = stacks[o.stack][o.pos]; copy[o.stack][o.pos] = st[p];
+          out.push({ stacks: copy, count: o.count, pos: p });
+        }
+      });
+    });
+    return out;
+  }
+
   // ------------------------------------------------------------ generator --
   function splitCounts(counts, taps, r, maxAnts) {
     var MAX = maxAnts || MAX_ANTS;
@@ -567,6 +611,11 @@
       tiles.forEach(function (t, j) { stacks[j % nStacks].push(lv.colors[t.color] + t.count); });
 
       var st = createState(lv, stacks, { slots: o.slots });
+      if (opts.opener && !openerShown(st)) {
+        var shown = showOpener(st, stacks);
+        stacks = shown[Math.floor(r() * shown.length)].stacks;
+        st = createState(lv, stacks, { slots: o.slots });
+      }
       var res = solve(st, { maxNodes: o.maxNodes });
       if (!res.solvable) continue;
       var est = tiles.length * o.thinkSecPerTap + lv.blocks * o.animSecPerBlock;
@@ -662,6 +711,7 @@
     rng: rng, parseLevel: parseLevel, createState: createState,
     legalMoves: legalMoves, applyMove: applyMove, status: status,
     isReachable: isReachable, setSlotCount: setSlotCount, view: view,
+    openerShown: openerShown, showOpener: showOpener,
     solve: solve, hint: hint, randomPlayouts: randomPlayouts,
     generateTiles: generateTiles, buildLevel: buildLevel, buildLevels: buildLevels,
     createGame: createGame
