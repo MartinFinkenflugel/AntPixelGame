@@ -6,6 +6,7 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 - **Offline / Home Screen:** open the GitHub Pages site once while online, then use Share > Add to Home Screen (iPad/iPhone) or Install app (Android Chrome). It then starts and plays without internet. When online it always loads the newest version. On iPad, open it from the Home Screen icon once while online too: iOS keeps that copy (and its progress) separate from Safari.
 - **iPad:** plays in portrait and landscape. In landscape the slots, tiles and buttons sit beside the picture.
 - **Plan:** [docs/game-plan.md](docs/game-plan.md)
+- **Add your own level:** [turn a picture into a level](#turn-your-own-pictures-into-levels-ubuntu), then [share it](#share-your-level) with a pull request. Everyone is welcome!
 - **Making new levels (guide for AI):** [docs/level-generation-guide.md](docs/level-generation-guide.md)
 
 ## Layout
@@ -96,7 +97,33 @@ xdg-open index.html
 
 For a zip, pick the good ones with `--only fox,owl` (the names shown in `all.png`), then correct their names and emoji in `levels.js` and build again.
 
-**4. Keep it or undo it.** To undo everything: `git restore levels.js index.html`. To keep it, commit `levels.js` and `index.html`, push the branch and open a pull request. The game goes live only after the merge. Only use pictures you made yourself or that are free to share.
+**4. Keep it or undo it.** To undo everything: `git restore levels.js index.html`. To keep it, open a pull request as described below.
+
+## Share your level
+
+Made a level you like? **Please open a pull request, everyone is welcome to add levels!** Accepted levels go into the game for all players.
+
+1. [Fork this repository](https://github.com/MartinFinkenflugel/AntPixelGame/fork) on GitHub.
+2. Make your level with the steps above, or draw it by hand with the [level guide](docs/level-generation-guide.md).
+3. Commit the level and send it to your fork (replace `YOUR-NAME` with your GitHub name):
+
+   ```
+   git add levels.js index.html
+   git commit -m "Add red mug level"
+   git remote add fork https://github.com/YOUR-NAME/AntPixelGame.git
+   git push -u fork add-mug
+   ```
+
+4. Open the pull request with the link that `git push` prints, and add a screenshot of the level.
+
+What makes a level fit:
+
+- It is kid-friendly and easy to recognise on a phone.
+- It is your own picture, or one with a licence that allows sharing and adapting. Say in the pull request where it comes from, so the artist gets credit.
+- It has no brands, logos, or game or cartoon characters, and no recognisable people.
+- `node engine.test.js` and `python3 src/build.py` both finish without errors.
+
+Do not add the original photo to the commit. By opening a pull request you agree that your level is shared under this project's [license](#license).
 
 ## License
 
