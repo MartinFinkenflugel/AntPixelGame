@@ -1148,9 +1148,10 @@ function spawnAnt(k, slot, cellIdx, at) {
 // ---- ant paths: walk on open cells and on a ring of cells just outside the picture, never through blocks ----
 // grid with a 1-cell ring: g = (y+1)*(w+2) + (x+1)
 function ringXY(g) { const w2 = view.w + 2, gx = g % w2 - 1, gy = ((g / w2) | 0) - 1; return [L.bx + (gx + 0.5) * L.cell, L.by + (gy + 0.5) * L.cell]; }
-function bfs(starts, isGoal, open) {
-  const w2 = view.w + 2, h2 = view.h + 2, prev = new Int32Array(w2 * h2).fill(-2), q = [];
-  for (const g of starts) { prev[g] = -1; q.push(g); }
+// open(g, d) says if cell g can be entered by an ant that has walked d px by then; d starts at d0.
+function bfs(starts, isGoal, open, d0) {
+  const w2 = view.w + 2, h2 = view.h + 2, prev = new Int32Array(w2 * h2).fill(-2), dist = new Float32Array(w2 * h2), q = [];
+  for (const g of starts) { prev[g] = -1; dist[g] = d0 || 0; q.push(g); }
   for (let qi = 0; qi < q.length; qi++) {
     const g = q[qi];
     if (isGoal(g)) { const out = []; for (let x = g; x >= 0; x = prev[x]) out.push(x); return out.reverse(); }
@@ -1159,9 +1160,10 @@ function bfs(starts, isGoal, open) {
       if (!dx && !dy) continue;
       const nx = gx + dx, ny = gy + dy; if (nx < 0 || ny < 0 || nx >= w2 || ny >= h2) continue;
       const n = ny * w2 + nx; if (prev[n] !== -2) continue;
-      if (!open(n) && !isGoal(n)) continue;
-      if (dx && dy && (!open(gy * w2 + nx) || !open(ny * w2 + gx))) continue;   // no squeezing past block corners
-      prev[n] = g; q.push(n);
+      const d = dist[g] + L.cell * (dx && dy ? Math.SQRT2 : 1);
+      if (!open(n, d) && !isGoal(n)) continue;
+      if (dx && dy && (!open(gy * w2 + nx, d) || !open(ny * w2 + gx, d))) continue;   // no squeezing past block corners
+      prev[n] = g; dist[n] = d; q.push(n);
     }
   }
   return null;
@@ -1184,20 +1186,25 @@ function claimMap() {
 }
 // An ant may leave once there is a route to its block over open cells and over blocks that other ants
 // have claimed, as long as each claimed block on the route will be gone before this ant gets there.
+// If its own block is still shut in, it swaps with a waiting ant of the same colour whose block can be reached:
+// blocks of one colour are interchangeable, so tiles of the same colour send their ants side by side.
 function tryLeave(a, claims) {
   const w = view.w, h = view.h, w2 = w + 2, sp = speed(), v = Dbg.walk / 1000;
   const cellOf = g => { const x = g % w2 - 1, y = ((g / w2) | 0) - 1; return x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x; };
-  const open = g => { const i = cellOf(g); return i < 0 || vcells[i] == null || claims.has(i); };
+  const open = (g, d) => { const i = cellOf(g); return i < 0 || vcells[i] == null || (claims.has(i) && claims.get(i) <= d / v / sp); };
   const [sx, sy] = slotXY(a.k), gx = Math.max(0, Math.min(w2 - 1, Math.round((sx - L.bx) / L.cell - 0.5) + 1));
-  const goal = cellToG(a.cellIdx), p = bfs([(h + 1) * w2 + gx], g => g === goal, open);
-  if (!p) return false;
-  const pts = p.map(ringXY); let d = 0, x = sx, y = sy;
-  for (let k = 0; k < p.length; k++) {
-    d += Math.hypot(pts[k][0] - x, pts[k][1] - y); x = pts[k][0]; y = pts[k][1];
-    const i = cellOf(p[k]);
-    if (i >= 0 && i !== a.cellIdx && vcells[i] != null && claims.get(i) > d / v / sp) return false;
+  const start = (h + 1) * w2 + gx, [rx, ry] = ringXY(start), d0 = Math.hypot(rx - sx, ry - sy), own = cellToG(a.cellIdx);
+  let p = bfs([start], g => g === own, open, d0);
+  if (!p) {
+    const others = new Map();   // block (as g) -> the waiting ant of this colour that was going to eat it
+    for (const b of ants) if (b !== a && b.phase === 0 && b.c === a.c) others.set(cellToG(b.cellIdx), b);
+    if (others.size) p = bfs([start], g => others.has(g), open, d0);
+    if (!p) return false;
+    const b = others.get(p[p.length - 1]), mine = [a.cellIdx, a.tx, a.ty];
+    a.cellIdx = b.cellIdx; a.tx = b.tx; a.ty = b.ty;
+    [b.cellIdx, b.tx, b.ty] = mine;
   }
-  a.path = pts;
+  a.path = p.map(ringXY);
   return true;
 }
 function pathOut(a) {    // carry the block back out to the ring, then off the nearest side
@@ -1423,7 +1430,7 @@ window.addEventListener('resize', () => { if (level) layout(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // test hook for automated checks
-window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, A, L: () => L };
+window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };
 
 if (!LEVELS.length) { document.body.innerHTML = '<div class="big" style="padding:40px;text-align:center">🐜❓</div>'; return; }
 loadLevel(levelIdx);
