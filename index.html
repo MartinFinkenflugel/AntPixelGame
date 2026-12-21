@@ -23,7 +23,11 @@
   header,footer { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:8px 12px; }
   header { justify-content:space-between; }
   footer { justify-content:space-around; padding-bottom:12px; }
-  #cv { flex:1 1 auto; width:100%; min-height:0; display:block; touch-action:none; }
+  #app:not(.wide) footer { padding-left:var(--fpad,12px); padding-right:var(--fpad,12px); }   /* buttons line up with the stacks */
+  /* landscape: picture on the left, slots + stacks + buttons in a panel on the right (placed by layout()) */
+  #app.wide footer { position:absolute; left:var(--fx,0); width:var(--fw,300px); bottom:env(safe-area-inset-bottom); padding-left:0; padding-right:0; gap:0; }
+  #app.windowed header { padding-left:84px; }   /* iPadOS draws its window buttons over the top-left corner */
+  #cv { flex:1 1 0; width:100%; min-height:0; display:block; touch-action:none; }
   .ib { width:52px; height:52px; border-radius:16px; border:0; background:var(--btn); color:var(--ink);
     box-shadow:0 4px 0 var(--btnEdge); display:grid; place-items:center; padding:0; cursor:pointer; position:relative;
     transition:transform .08s; touch-action:manipulation; }
@@ -34,6 +38,7 @@
   .ib.on { background:#ffe2c7; box-shadow:0 4px 0 #f0a56b; }
   .ib:disabled { opacity:.35; }
   .ib.flash { animation:flash .5s 3; }
+  .ib[data-back]::after { content:attr(data-back); position:absolute; top:-8px; right:-8px; min-width:24px; height:24px; padding:0 5px; box-sizing:border-box; border-radius:12px; background:#e5484d; color:#fff; font:800 14px/24px system-ui,sans-serif; text-align:center; }
   .ib.busy svg { animation:spin 1s linear infinite; }
   @keyframes flash { 50% { background:#ffd0a6; transform:scale(1.12); } }
   @keyframes spin { to { transform:rotate(360deg); } }
@@ -48,18 +53,25 @@
   .ov.hidden { display:none; }
   @keyframes fade { from { opacity:0; } }
   .card { background:var(--bg); border-radius:28px; padding:22px; box-shadow:0 10px 0 rgba(0,0,0,.15);
-    display:flex; flex-direction:column; align-items:center; gap:18px; max-width:92vw; animation:pop .25s cubic-bezier(.3,1.6,.5,1); }
+    display:flex; flex-direction:column; align-items:center; gap:18px; max-width:92vw;
+    max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto; animation:pop .25s cubic-bezier(.3,1.6,.5,1); }
   @keyframes pop { from { transform:scale(.7); } }
   .big { font-size:64px; line-height:1; }
-  .row { display:flex; gap:16px; }
+  .row { display:flex; gap:16px; flex:none; }
   .row .ib { width:76px; height:76px; border-radius:24px; }
   .row .ib svg { width:38px; height:38px; }
   .ib.go { background:var(--accent); color:#fff; box-shadow:0 5px 0 #c85f1c; }
   #winPic { image-rendering:pixelated; border-radius:12px; background:#fffaf0; }
-  #lvGrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; max-height:70vh; overflow:auto; padding:4px 4px 10px; }
-  .lv { width:68px; height:68px; font-size:38px; border-radius:20px; }
+  #lvTabs { display:flex; gap:4px; padding:4px; border-radius:16px; background:var(--btnEdge); align-self:stretch; }
+  #lvTabs button { flex:1; min-height:44px; border:0; border-radius:12px; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation; }
+  #lvTabs button[aria-pressed=true] { background:var(--btn); }
+  #lvGrid { min-height:0; width:min(316px, 100%); max-height:min(62vh, calc(100vh - 256px)); overflow:auto; padding:0 4px 10px; }
+  .lvHead { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; gap:12px; margin:0 -4px; padding:10px 6px 8px; background:var(--bg); font-size:16px; font-weight:800; }
+  .lvHead span { font-weight:600; opacity:.75; }
+  .lvSec { display:grid; grid-template-columns:repeat(4, minmax(0, 68px)); gap:12px; padding:4px 0 10px; }
+  .lv { width:100%; height:auto; aspect-ratio:1; font-size:min(38px, 10.5vw); border-radius:20px; }
   .lv.cur { outline:3px solid var(--accent); }
-  .lv .tick { position:absolute; right:-6px; top:-6px; width:26px; height:26px; border-radius:50%; background:#2e9e4f; color:#fff;
+  .lv .tick { position:absolute; right:-4px; top:-4px; width:26px; height:26px; border-radius:50%; background:#2e9e4f; color:#fff;
     display:grid; place-items:center; font-size:16px; font-weight:800; box-shadow:0 2px 0 #1e6e36; }
   .dbg { display:grid; grid-template-columns:1fr auto; gap:4px 8px; font-size:15px; }
   .dbg input { grid-column:1 / -1; width:100%; height:32px; accent-color:var(--accent); }
@@ -71,6 +83,10 @@
     background:var(--ink); color:#fff; padding:10px 16px; border-radius:14px; font-size:15px; z-index:20; pointer-events:none;
     transition:opacity .2s, transform .2s; max-width:90vw; text-align:center; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
   #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  @media (min-width:560px) { #lvGrid { width:476px; } .lvSec { grid-template-columns:repeat(6, minmax(0, 68px)); } }
+  @media (min-width:800px) { #lvGrid { width:636px; } .lvSec { grid-template-columns:repeat(8, minmax(0, 68px)); } }
+  @media (min-width:700px) and (min-height:600px) { #lvl { font-size:34px; gap:8px; } #lvlTxt { font-size:16px; } #lvlNum { font-size:19px; } .info { max-width:460px; font-size:15px; } }
+  @media (max-height:480px) { #ovWin .big { display:none; } }
   [hidden] { display:none !important; }
   .shake { animation:shake .3s; }
   @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
@@ -132,6 +148,10 @@
 </div></div>
 
 <div class="ov hidden" id="ovLevels"><div class="card">
+  <div id="lvTabs" role="group" aria-label="Group levels by">
+    <button data-group="difficulty">Difficulty</button>
+    <button data-group="theme">Theme</button>
+  </div>
   <div id="lvGrid"></div>
   <div class="row">
     <button class="ib" id="lInfo" aria-label="About and license"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg></button>
@@ -147,6 +167,7 @@
   <p id="iStats" style="font-weight:700;display:none"></p>
   <p>No ads, no accounts, no cookies. The game sends anonymous counts (a new player, a visit, a puzzle solved) to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data.</p>
   <p>Provided "as is", without warranty of any kind.</p>
+  <p id="iVersion" style="opacity:.7">Version: 2026-12-21 20:51 UTC · addd0ef</p>
   <button class="ib go" id="iClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
 </div></div>
 
@@ -207,8 +228,8 @@
  *     game.undo()               -> bool  (unlimited)
  *     game.canUndo()            -> bool
  *     game.restart()            back to start (keeps extra-slot setting)
- *     game.hint(opts?)          -> stack index of the first move of a winning
- *                                  line, or -1 if no win is possible from here
+ *     game.hint(opts?)          -> stack index of the first move of the winning
+ *                                  line that eats soonest, or -1 if no win is possible from here
  *                                  (suggest Undo). opts: {maxNodes}
  *     game.setExtraSlot(on)     -> bool (false if turning off would drop a
  *                                  slotted tile)
@@ -233,7 +254,7 @@
  *  Solver:
  *   solve(state, {maxNodes=200000}) -> {solvable:true|false|null, moves:[stackIdx],
  *                                       nodes, deadEnds}   (null = gave up)
- *   hint(state, opts)            -> stackIdx or -1
+ *   hint(state, opts)            -> stackIdx or -1 (winning line that eats soonest)
  *   randomPlayouts(state, {playouts=200, seed=1}) -> win rate 0..1
  *
  *  Level pipeline:
@@ -622,7 +643,25 @@
   function hint(s, opts) {
     if (status(s) !== 'playing') return -1;
     var r = solve(s, opts);
-    return r.solvable ? r.moves[0] : -1;
+    if (!r.solvable) return -1;
+    // Any winning line would do, but the solver's may first park tiles that cannot eat yet. Suggest the
+    // winning line with the fewest taps until ants eat something: search tap by tap through the lines that
+    // eat nothing (never longer than the free slots), then prefer more free slots, then more blocks eaten.
+    var level = [{ first: -1, s: s }];
+    while (level.length) {
+      var waiting = [], eating = [];
+      level.forEach(function (n) {
+        legalMoves(n.s).forEach(function (m) {
+          var ns = applyMove(n.s, m, true).state;
+          (ns.remaining < s.remaining ? eating : waiting).push({ first: n.first < 0 ? m : n.first, s: ns,
+            free: ns.slots.filter(function (x) { return !x; }).length });
+        });
+      });
+      eating.sort(function (a, b) { return (b.free - a.free) || (a.s.remaining - b.s.remaining); });
+      for (var i = 0; i < eating.length; i++) if (solve(eating[i].s, opts).solvable) return eating[i].first;
+      level = waiting;
+    }
+    return r.moves[0];
   }
 
   function randomPlayouts(s, opts) {
@@ -815,7 +854,7 @@ window.LEVELS = [{"id":"banana","name":"Banana","emoji":"🍌","palette":{"y":"#
 // ================= storage =================
 const Store = {
   key: 'antpixels.v1',
-  data: { done: {}, mute: false, fast: false, extra: false, last: 0 },
+  data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty' },
   load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
 };
@@ -893,14 +932,16 @@ const Stats = {
   }
 };
 Stats.start();
-// Theme of each level, for popularity stats (and later, grouping). A level's own `theme` field wins.
+// Theme of each level, for popularity stats and for grouping in the level picker. A level's own `theme` field wins.
 const THEMES = {
   dutch: 'clog windmill stroopwafel cheese',
   food: 'banana carrot cherry strawberry icecream apple cupcake cake tomato watermelon pineapple orange egg donut kiwi sushi avocado burger lollipop cookie icelolly pizza',
-  animals: 'fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer horseface pony bridle unicorn chestnut friesian foal spotty pegasus parrot whaleatsea monkey kraken seagull',
+  animals: 'charlotte fish duck ladybug cat butterfly turtle octopus bunny frog bee panda penguin owl pig bear whale dino puffer parrot whaleatsea monkey kraken seagull',
+  horses: 'horseface pony bridle unicorn chestnut friesian foal spotty pegasus rockinghorse carousel hobbyhorse chessknight horseshoe saddle rosette stable trailer ridingboot',
+  pirates: 'pirate cannon treasure deckhand swordpirate mermaid pirateship treasuremap pirateflag explorerkit anchor quill bottles barrel blackship treasureship admiral plank skullcaptain bonepirate raft',
   nature: 'tulip mushroom sun star planet sunflower moon rainbow shell palmtree jungle beach cave whirlpool lightning volcano mountain',
   winter: 'xmastree snowman',
-  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart rockinghorse carousel hobbyhorse chessknight horseshoe saddle rosette stable trailer ridingboot pirate cannon treasure deckhand swordpirate mermaid pirateship treasuremap pirateflag explorerkit anchor quill bottles barrel blackship treasureship admiral plank skullcaptain bonepirate raft'
+  things: 'sailboat umbrella house gift balloon rocket target crown teapot robot car gem castle mushhouse heart'
 };
 const THEME_OF = {};
 Object.keys(THEMES).forEach(t => THEMES[t].split(' ').forEach(id => { THEME_OF[id] = t; }));
@@ -929,7 +970,7 @@ const A = {
 const Sfx = {
   ctx: null, out: null, noise: null, lastChomp: 0,
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); return; }   // iOS also uses 'interrupted' (after a call or app switch)
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try {
       const c = this.ctx = new AC();
@@ -1004,25 +1045,79 @@ function buildSprites() {
   }
 }
 
+// iPadOS 26 windows: the system's window buttons cover the top-left of a Home Screen app, and no safe-area inset reports them.
+function isWindowed() {
+  if (!navigator.standalone || !(navigator.maxTouchPoints > 1)) return false;
+  const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height), w = window.innerWidth;
+  if (a < 700) return false;                                     // iPhone: always full screen
+  const other = Math.abs(w - a) < 3 ? b : Math.abs(w - b) < 3 ? a : 0;
+  return !other || window.innerHeight < other - 60;
+}
 function layout() {
+  const app = document.getElementById('app'), foot = app.querySelector('footer'), old = L;
+  const wide = app.clientWidth > app.clientHeight * 1.1;
+  app.classList.toggle('wide', wide); app.classList.toggle('windowed', isWindowed());
   const r = cv.getBoundingClientRect();
   W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio || 1, 3);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   const v = view, pad = 12, ns = v.slots.length, nk = v.stacks.length;
-  const stacksH = Math.min(H * 0.27, 190), slotsH = Math.min(H * 0.12, 82);
-  const boardH = H - stacksH - slotsH - pad;
-  const cell = Math.max(3, Math.floor(Math.min((W - pad * 2 - 16) / v.w, (boardH - 16) / v.h)));
-  const bw = cell * v.w, bh = cell * v.h;
-  const slot = Math.floor(Math.min(64, (W - pad * 2) / ns - 8, slotsH - 14));
-  const sgap = Math.min(10, ((W - pad * 2) - slot * ns) / (ns + 1));
-  const colW = (W - pad * 2) / nk, tile = Math.floor(Math.min(colW * 0.7, 84, stacksH * 0.5));
-  L = { pad, cell, bx: Math.round((W - bw) / 2), by: Math.round(pad + (boardH - bh) / 2), bw, bh,
-    slot, sgap, sy: Math.round(pad + boardH + (slotsH - slot) / 2), sx0: (W - (slot * ns + sgap * (ns - 1))) / 2,
-    colW, tile, ky: Math.round(H - stacksH + 6), stacksTop: H - stacksH - 4, ns, nk };
+  L = Object.assign(wide ? layoutWide(v, pad, ns, nk, foot.offsetHeight) : layoutTall(v, pad, ns, nk), { wide, pad, ns, nk });
+  L.sx0 = L.cx - (L.slot * ns + L.sgap * (ns - 1)) / 2;
+  L.kx = L.cx - L.colW * nk / 2;
+  app.style.setProperty('--fpad', Math.max(0, L.kx) + 'px');
+  app.style.setProperty('--fx', (r.left + L.kx) + 'px'); app.style.setProperty('--fw', L.colW * nk + 'px');
+  if (old.cell) moveActors(old);
   buildSprites(); kick();
 }
+// portrait: picture, slots, stacks from top to bottom
+function layoutTall(v, pad, ns, nk) {
+  let stacksH = Math.min(H * 0.27, 190), slotsH = Math.min(H * 0.12, 82), k = 1;
+  const fit = bh => Math.max(3, Math.floor(Math.min((W - pad * 2 - 16) / v.w, (bh - 16) / v.h)));
+  const cell = fit(H - stacksH - slotsH - pad), bw = cell * v.w, bh = cell * v.h;
+  if (W >= 560) {   // tablet: height the picture doesn't need goes to bigger slots and tiles
+    k = Math.max(1, Math.min(1.4, (H - pad * 2 - bh - 16) / (stacksH + slotsH)));
+    stacksH *= k; slotsH *= k;
+  }
+  const boardH = H - stacksH - slotsH - pad;
+  const slot = Math.floor(Math.min(64 * k, (W - pad * 2) / ns - 8, slotsH - 14));
+  const colW = Math.min((W - pad * 2) / nk, 170 * k), tile = Math.floor(Math.min(colW * 0.7, 84 * k, stacksH * 0.5));
+  return { cell, bw, bh, slot, colW, tile, cx: W / 2, bx: Math.round((W - bw) / 2), by: Math.round(pad + (boardH - bh) / 2),
+    sgap: Math.min(10 * k, ((W - pad * 2) - slot * ns) / (ns + 1)), sy: Math.round(pad + boardH + (slotsH - slot) / 2),
+    ky: Math.round(H - stacksH + 6), stacksTop: H - stacksH - 4 };
+}
+// landscape: picture left; slots, stacks and the footer buttons in a panel on the right
+function layoutWide(v, pad, ns, nk, footH) {
+  const panel = Math.max(270, Math.min(W * 0.36, 460)), gap = Math.min(36, W * 0.02), avail = H - footH;
+  const cell = Math.max(3, Math.floor(Math.min((W - panel - gap - pad * 2 - 16) / v.w, (H - pad * 2 - 16) / v.h)));
+  const bw = cell * v.w, bh = cell * v.h, x0 = (W - (bw + 20 + gap + panel)) / 2;
+  const colW = panel / nk, slot = Math.floor(Math.min(80, panel / ns - 8, avail * 0.24));
+  const tile = Math.floor(Math.min(colW * 0.8, 110, (avail - slot - 56) / 1.42)), between = Math.min(48, Math.max(20, (avail - slot - tile * 1.42 - 20) * 0.2));
+  const sy = Math.round(Math.max(6, (avail - (slot + between + tile * 1.42 + 20)) / 2)), ky = Math.round(sy + slot + between);
+  return { cell, bw, bh, slot, colW, tile, cx: x0 + bw + 20 + gap + panel / 2, bx: Math.round(x0 + 10), by: Math.round((H - bh) / 2),
+    sgap: Math.min(10, (panel - slot * ns) / ns), sy, ky, stacksTop: ky - 10 };
+}
+// The screen was rotated or resized mid-move: carry the ants and flying tiles over to the new layout.
+function moveActors(o) {
+  const q = L.cell / o.cell, mx = x => L.bx + (x - o.bx) * q, my = y => L.by + (y - o.by) * q;
+  for (const a of ants) {
+    [a.tx, a.ty] = cellXY(a.cellIdx);
+    if (a.phase === 0) { [a.x, a.y] = slotXY(a.k); continue; }
+    a.x = mx(a.x); a.y = my(a.y); a.path = a.path.map(p => [mx(p[0]), my(p[1])]);
+    if (a.phase === 3 && a.path.length) { a.path.pop(); a.path.push(exitXY(a.path.length ? a.path[a.path.length - 1] : [a.x, a.y])); }
+  }
+  for (const f of flies) { [f.fx, f.fy] = stackXY(f.from); [f.tx, f.ty] = slotXY(f.to); }
+  crumbs = [];
+}
+// Where an ant leaves the screen from its last spot beside the picture. In landscape the right side holds
+// the slots and tiles, so ants there leave over the top or bottom instead.
+function exitXY(p) {
+  const j = (Math.random() - 0.5) * 20;
+  if (!L.wide) return [p[0] < W / 2 ? -30 : W + 30, p[1] + j];
+  if (p[0] < L.bx + L.bw / 2) return [-30, p[1] + j];
+  return [p[0] + j, p[1] < L.by + L.bh / 2 ? -30 : H + 30];
+}
 function slotXY(i) { return [L.sx0 + i * (L.slot + L.sgap) + L.slot / 2, L.sy + L.slot / 2]; }
-function stackXY(i) { return [L.pad + L.colW * (i + 0.5), L.ky + L.tile / 2]; }
+function stackXY(i) { return [L.kx + L.colW * (i + 0.5), L.ky + L.tile / 2]; }
 function cellXY(i) { return [L.bx + (i % view.w + 0.5) * L.cell, L.by + (((i / view.w) | 0) + 0.5) * L.cell]; }
 
 function drawTile(c, cx, cy, s, t, alpha, scale) {   // a tap-able tile: chunky key with ant count
@@ -1076,6 +1171,8 @@ const DBG0 = { walk: 160, gap: 140, chomp: 260 };   // ant px/s, ms between ants
 const Dbg = Object.assign({}, DBG0, Store.data.dbg || {});
 const allPlayed = () => !!view && view.stacks.every(st => !st.length);   // auto fast-forward once every tile is out
 const speed = () => (Store.data.fast || allPlayed() ? 2.6 : 1);
+// px per ms: a bigger picture (iPad) means longer walks, so ants speed up with it and a puzzle takes as long as on a phone
+const walkV = () => Dbg.walk / 1000 * Math.max(1, Math.max(L.bw, L.bh) / 360);
 const nSlots = () => (Store.data.extra ? 6 : 5);
 
 // The engine frees a slot the moment its ants have all picked a block; on screen a tile stays in its slot
@@ -1095,7 +1192,7 @@ function syncVisual() {
 function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
   Store.data.last = levelIdx; Store.save();
-  state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = [];
+  state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = []; showBack(0);
   L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
 }
 
@@ -1118,7 +1215,7 @@ function doTap(i) {
   const u = vslots.findIndex(vfree);
   const res = tile && u >= 0 ? A.tap(prev, i) : null;
   if (!res) { Sfx.deny(); buzz(30); deny = performance.now(); kick(); return; }
-  history.push(prev); state = res.state; view = A.view(state); hint = -1;
+  history.push(prev); state = res.state; view = A.view(state); hint = -1; showBack(0);
   Stats.played(level);
   Sfx.pick(); buzz(12);
   const place = res.events.find(e => e.type === 'place'), si = u, now = performance.now();
@@ -1126,7 +1223,7 @@ function doTap(i) {
   const v = { c: place.color, n: place.count, arriving: true };
   vslots[si] = v;
   const [fx, fy] = stackXY(i), [tx, ty] = slotXY(si);
-  flies.push({ t0: now, dur: 200, fx, fy, tx, ty, tile: { c: tile.c, n: tile.n }, slot: v });
+  flies.push({ t0: now, dur: 200, from: i, to: si, fx, fy, tx, ty, tile: { c: tile.c, n: tile.n }, slot: v });
   // one ant per 'eat' event, leaving from its slot, staggered per slot in eat order
   const sp = speed(), start = now + 200 / sp;
   let seq = 0;
@@ -1148,9 +1245,10 @@ function spawnAnt(k, slot, cellIdx, at) {
 // ---- ant paths: walk on open cells and on a ring of cells just outside the picture, never through blocks ----
 // grid with a 1-cell ring: g = (y+1)*(w+2) + (x+1)
 function ringXY(g) { const w2 = view.w + 2, gx = g % w2 - 1, gy = ((g / w2) | 0) - 1; return [L.bx + (gx + 0.5) * L.cell, L.by + (gy + 0.5) * L.cell]; }
-function bfs(starts, isGoal, open) {
-  const w2 = view.w + 2, h2 = view.h + 2, prev = new Int32Array(w2 * h2).fill(-2), q = [];
-  for (const g of starts) { prev[g] = -1; q.push(g); }
+// open(g, d) says if cell g can be entered by an ant that has walked d px by then; d starts at d0.
+function bfs(starts, isGoal, open, d0) {
+  const w2 = view.w + 2, h2 = view.h + 2, prev = new Int32Array(w2 * h2).fill(-2), dist = new Float32Array(w2 * h2), q = [];
+  for (const g of starts) { prev[g] = -1; dist[g] = d0 || 0; q.push(g); }
   for (let qi = 0; qi < q.length; qi++) {
     const g = q[qi];
     if (isGoal(g)) { const out = []; for (let x = g; x >= 0; x = prev[x]) out.push(x); return out.reverse(); }
@@ -1159,9 +1257,10 @@ function bfs(starts, isGoal, open) {
       if (!dx && !dy) continue;
       const nx = gx + dx, ny = gy + dy; if (nx < 0 || ny < 0 || nx >= w2 || ny >= h2) continue;
       const n = ny * w2 + nx; if (prev[n] !== -2) continue;
-      if (!open(n) && !isGoal(n)) continue;
-      if (dx && dy && (!open(gy * w2 + nx) || !open(ny * w2 + gx))) continue;   // no squeezing past block corners
-      prev[n] = g; q.push(n);
+      const d = dist[g] + L.cell * (dx && dy ? Math.SQRT2 : 1);
+      if (!open(n, d) && !isGoal(n)) continue;
+      if (dx && dy && (!open(gy * w2 + nx, d) || !open(ny * w2 + gx, d))) continue;   // no squeezing past block corners
+      prev[n] = g; dist[n] = d; q.push(n);
     }
   }
   return null;
@@ -1175,7 +1274,7 @@ function openFn(strict) {
 function cellToG(i) { return (((i / view.w) | 0) + 1) * (view.w + 2) + i % view.w + 1; }
 // Blocks that an ant is already on its way to (or chomping), with the real ms until they are gone.
 function claimMap() {
-  const m = new Map(), sp = speed(), v = Dbg.walk / 1000;
+  const m = new Map(), sp = speed(), v = walkV();
   for (const b of ants) {
     if (b.phase === 1) { let d = 0, x = b.x, y = b.y; for (const [px, py] of b.path) { d += Math.hypot(px - x, py - y); x = px; y = py; } m.set(b.cellIdx, (d / v + Dbg.chomp) / sp); }
     else if (b.phase === 2) m.set(b.cellIdx, Math.max(0, Dbg.chomp - b.t) / sp);
@@ -1184,20 +1283,26 @@ function claimMap() {
 }
 // An ant may leave once there is a route to its block over open cells and over blocks that other ants
 // have claimed, as long as each claimed block on the route will be gone before this ant gets there.
+// If its own block is still shut in, it swaps with a waiting ant of the same colour whose block can be reached:
+// blocks of one colour are interchangeable, so tiles of the same colour send their ants side by side.
 function tryLeave(a, claims) {
-  const w = view.w, h = view.h, w2 = w + 2, sp = speed(), v = Dbg.walk / 1000;
+  const w = view.w, h = view.h, w2 = w + 2, sp = speed(), v = walkV();
   const cellOf = g => { const x = g % w2 - 1, y = ((g / w2) | 0) - 1; return x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x; };
-  const open = g => { const i = cellOf(g); return i < 0 || vcells[i] == null || claims.has(i); };
-  const [sx, sy] = slotXY(a.k), gx = Math.max(0, Math.min(w2 - 1, Math.round((sx - L.bx) / L.cell - 0.5) + 1));
-  const goal = cellToG(a.cellIdx), p = bfs([(h + 1) * w2 + gx], g => g === goal, open);
-  if (!p) return false;
-  const pts = p.map(ringXY); let d = 0, x = sx, y = sy;
-  for (let k = 0; k < p.length; k++) {
-    d += Math.hypot(pts[k][0] - x, pts[k][1] - y); x = pts[k][0]; y = pts[k][1];
-    const i = cellOf(p[k]);
-    if (i >= 0 && i !== a.cellIdx && vcells[i] != null && claims.get(i) > d / v / sp) return false;
+  const open = (g, d) => { const i = cellOf(g); return i < 0 || vcells[i] == null || (claims.has(i) && claims.get(i) <= d / v / sp); };
+  const [sx, sy] = slotXY(a.k), ring = (p, o, n) => Math.max(0, Math.min(n - 1, Math.round((p - o) / L.cell - 0.5) + 1));
+  // step onto the ring where it is nearest to the slot: below the picture, or on its right in landscape
+  const start = L.wide ? ring(sy, L.by, h + 2) * w2 + w2 - 1 : (h + 1) * w2 + ring(sx, L.bx, w2), [rx, ry] = ringXY(start), d0 = Math.hypot(rx - sx, ry - sy), own = cellToG(a.cellIdx);
+  let p = bfs([start], g => g === own, open, d0);
+  if (!p) {
+    const others = new Map();   // block (as g) -> the waiting ant of this colour that was going to eat it
+    for (const b of ants) if (b !== a && b.phase === 0 && b.c === a.c) others.set(cellToG(b.cellIdx), b);
+    if (others.size) p = bfs([start], g => others.has(g), open, d0);
+    if (!p) return false;
+    const b = others.get(p[p.length - 1]), mine = [a.cellIdx, a.tx, a.ty];
+    a.cellIdx = b.cellIdx; a.tx = b.tx; a.ty = b.ty;
+    [b.cellIdx, b.tx, b.ty] = mine;
   }
-  a.path = pts;
+  a.path = p.map(ringXY);
   return true;
 }
 function pathOut(a) {    // carry the block back out to the ring, then off the nearest side
@@ -1205,7 +1310,7 @@ function pathOut(a) {    // carry the block back out to the ring, then off the n
   const st = [cellToG(a.cellIdx)], p = bfs(st, onRing, openFn(true)) || bfs(st, onRing, openFn(false));
   a.path = p ? p.slice(1).map(ringXY) : [];
   const last = a.path.length ? a.path[a.path.length - 1] : [a.tx, a.ty];
-  a.path.push([last[0] < W / 2 ? -30 : W + 30, last[1] + (Math.random() - 0.5) * 20]);
+  a.path.push(exitXY(last));
 }
 
 function finishTurn() {
@@ -1231,7 +1336,7 @@ function frame(now) {
 
 function update(now, dt) {
   const claims = claimMap();
-  const v = Dbg.walk / 1000;   // px per ms
+  const v = walkV();   // px per ms
   for (const f of flies) if (now - f.t0 >= f.dur / speed() && f.slot.arriving) { f.slot.arriving = false; Sfx.land(); }
   flies = flies.filter(f => now - f.t0 < f.dur / speed());
   for (const a of ants) {
@@ -1337,33 +1442,75 @@ function showInfo() {
     $('iStats').style.display = '';
   }).catch(() => {});
 }
+// Level picker groups. Difficulty bands use the baked score (see docs/level-generation-guide.md):
+// up to 100 = how often random play fails, +100 for each simple strategy that also loses.
+const BANDS = [[29, '🌱 Easy'], [100, '🙂 Medium'], [200, '🤔 Hard'], [299, '🔥 Very hard'], [Infinity, '🌋 Extreme']];
+const THEME_LABELS = { dutch: '🌷 Dutch', food: '🍓 Food', animals: '🐢 Animals', horses: '🐴 Horses', pirates: '🏴‍☠️ Pirates',
+  nature: '🌻 Nature', winter: '⛄ Winter', things: '🎁 Things', other: '🐜 Other' };
+function levelGroups() {   // [{ label, items: [level index] }], empty groups left out
+  const byTheme = Store.data.group === 'theme', keys = Object.keys(THEME_LABELS);
+  const groups = (byTheme ? keys.map(k => THEME_LABELS[k]) : BANDS.map(b => b[1])).map(label => ({ label, items: [] }));
+  LEVELS.forEach((lv, i) => {
+    const score = (lv.meta && lv.meta.difficulty) || 0, t = keys.indexOf(themeOf(lv));
+    groups[byTheme ? (t < 0 ? keys.length - 1 : t) : BANDS.findIndex(b => score <= b[0])].items.push(i);
+  });
+  return groups.filter(g => g.items.length);
+}
+function nextLevel() {   // the next level in the order the picker shows
+  const order = levelGroups().flatMap(g => g.items);
+  return order[(order.indexOf(levelIdx) + 1) % order.length];
+}
 function showLevels() {
   const g = $('lvGrid'); g.innerHTML = '';
-  LEVELS.forEach((lv, i) => {
-    const b = document.createElement('button');
-    b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
-    b.textContent = lv.emoji || '🐜';
-    if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
-    b.onclick = () => { Sfx.pick(); loadLevel(i); };
-    g.appendChild(b);
+  let cur = null;
+  document.querySelectorAll('#lvTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === Store.data.group));
+  levelGroups().forEach(({ label, items }) => {
+    const head = document.createElement('div'), sec = document.createElement('div'), n = document.createElement('span');
+    head.className = 'lvHead'; head.setAttribute('role', 'heading'); head.setAttribute('aria-level', '2'); head.textContent = label;
+    n.textContent = items.filter(i => Store.data.done[LEVELS[i].id]).length + '/' + items.length; head.appendChild(n);
+    sec.className = 'lvSec';
+    items.forEach(i => {
+      const lv = LEVELS[i], b = document.createElement('button');
+      b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
+      b.textContent = lv.emoji || '🐜';
+      if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
+      b.onclick = () => { Sfx.pick(); loadLevel(i); };
+      if (i === levelIdx) cur = b;
+      sec.appendChild(b);
+    });
+    g.append(head, sec);
   });
   $('ovLevels').classList.remove('hidden');
-  const cur = g.children[levelIdx]; if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  if (cur) cur.scrollIntoView({ block: 'center' });
 }
 function undo() {
   if (!history.length) return;
   Sfx.undo(); buzz(10); Stats.undid(level);
   state = history.pop(); queue = []; hint = -1; animating = false;
+  showBack(Math.max(0, back - 1));
   hideOverlays(); syncVisual(); updateHud();
 }
 function restart(after) { Stats.restarted(level, typeof after === 'string' ? after : ''); Sfx.undo(); loadLevel(levelIdx); }
+// When no win is possible any more, the hint button points at Undo and shows how many undos lead back to a
+// position that can still be won. The number counts down with each undo.
+let back = 0;
+function showBack(n) {
+  back = n;
+  const u = $('bUndo');
+  if (n) u.dataset.back = n; else delete u.dataset.back;
+  u.setAttribute('aria-label', n ? 'Undo ' + n + (n === 1 ? ' step' : ' steps') + ' to be able to win' : 'Undo');
+}
+function undosToWinnable() {
+  for (let n = 1; n <= history.length; n++) if (A.hint(history[history.length - n]) >= 0) return n;
+  return 0;
+}
 function askHint() {
   const b = $('bHint'); b.classList.add('busy');
   setTimeout(() => {
     let h = -1; try { h = A.hint(state); } catch (e) {}
     b.classList.remove('busy');
     if (h >= 0) { hint = h; Sfx.hint(); kick(); }
-    else { Sfx.deny(); const u = $('bUndo'); u.classList.remove('flash'); void u.offsetWidth; u.classList.add('flash'); }
+    else { Sfx.deny(); showBack(undosToWinnable()); const u = $('bUndo'); u.classList.remove('flash'); void u.offsetWidth; u.classList.add('flash'); }
   }, 30);
 }
 function toggleExtra() {
@@ -1372,7 +1519,7 @@ function toggleExtra() {
   const n = A.setSlots(state, want);
   if (!n) { Sfx.deny(); const b = $('bExtra'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
   Store.data.extra = !Store.data.extra; Store.save();
-  history.push(state); state = n; Sfx.land(); syncVisual(); updateHud();
+  history.push(state); state = n; hint = -1; showBack(0); Sfx.land(); syncVisual(); updateHud();
   const st = A.status(state); if (st === 'won') showWin();
 }
 
@@ -1380,20 +1527,22 @@ cv.addEventListener('pointerdown', e => {
   Sfx.unlock();
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   if (y < L.stacksTop) return;
-  const i = Math.floor((x - L.pad) / L.colW);
+  const i = Math.floor((x - L.kx) / L.colW);
   if (i < 0 || i >= L.nk) return;
   if (!$('ovStuck').classList.contains('hidden') || !$('ovWin').classList.contains('hidden')) return;
   doTap(i);
 });
-document.addEventListener('pointerdown', () => Sfx.unlock(), { capture: true });
+['pointerdown', 'pointerup', 'click'].forEach(t => document.addEventListener(t, () => Sfx.unlock(), { capture: true }));   // iOS only allows sound once the finger lifts
+document.addEventListener('gesturestart', e => e.preventDefault());   // iOS ignores user-scalable=no: block pinch zoom
 $('bLevels').onclick = showLevels; $('lInfo').onclick = showInfo; $('iClose').onclick = () => $('ovInfo').classList.add('hidden'); $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
 $('ovLevels').addEventListener('click', e => { if (e.target.id === 'ovLevels') $('ovLevels').classList.add('hidden'); });
+document.querySelectorAll('#lvTabs button').forEach(b => { b.onclick = () => { Store.data.group = b.dataset.group; Store.save(); Sfx.pick(); showLevels(); }; });
 $('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); updateHud(); Sfx.pick(); };
 $('bSpeed').onclick = () => { Store.data.fast = !Store.data.fast; Store.save(); updateHud(); Sfx.pick(); };
 $('bUndo').onclick = undo; $('sUndo').onclick = undo;
 $('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = () => restart('replay');
 $('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra;
-$('wNext').onclick = () => { Sfx.pick(); loadLevel(levelIdx + 1); };
+$('wNext').onclick = () => { Sfx.pick(); loadLevel(nextLevel()); };
 $('wLevels').onclick = () => { $('ovWin').classList.add('hidden'); showLevels(); };
 function dbgShow() {
   $('dWalk').value = Dbg.walk; $('dGap').value = Dbg.gap; $('dChomp').value = Dbg.chomp;
@@ -1419,11 +1568,14 @@ async function share() {
   toast(SHARE_URL, 6000);   // last resort: show the link so it can be copied by hand
 }
 $('bShare').onclick = share;
-window.addEventListener('resize', () => { if (level) layout(); });
+// iOS can fire 'resize' before the new size is known, so also watch the canvas itself.
+const relayout = () => { const r = cv.getBoundingClientRect(); if (level && (r.width !== W || r.height !== H || $('app').classList.contains('windowed') !== isWindowed())) layout(); };
+window.addEventListener('resize', relayout);
+if (window.ResizeObserver) new ResizeObserver(relayout).observe(cv);
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // test hook for automated checks
-window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, A, L: () => L };
+window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };
 
 if (!LEVELS.length) { document.body.innerHTML = '<div class="big" style="padding:40px;text-align:center">🐜❓</div>'; return; }
 loadLevel(levelIdx);
@@ -1431,6 +1583,8 @@ loadLevel(levelIdx);
 // Offline cache: only on the hosted site (not when opened as a local file or inside a sandboxed preview).
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  // On the Home Screen: ask the browser not to clear the saved progress and offline copy.
+  if ((navigator.standalone || matchMedia('(display-mode: standalone)').matches) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 </script>
 </body>

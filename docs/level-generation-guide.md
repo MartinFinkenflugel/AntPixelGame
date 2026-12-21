@@ -23,7 +23,7 @@ Every level is one object in the `LEVELS` array in `levels.js`. The engine docum
 ```js
 {
   id: "teapot", name: "Teapot", emoji: "🫖", pack: 2,
-  theme: "things",                       // optional; overrides the default theme
+  theme: "things",                       // group in the Theme view of the level picker
   palette: { b: "#3a8de0", l: "#9fd4ff", w: "#ffffff", d: "#1d4f99" },
   rows: [
     "......dddd......",
@@ -45,7 +45,7 @@ Every level is one object in the `LEVELS` array in `levels.js`. The engine docum
 | `pack` | `2` for the big, hard levels (all new levels). |
 | `stacks` | 3 or 4 stacks, each listed top first. A tile is colour letter + ant count, such as `r5`. |
 | `maxAnts` | Defaults to 10% of the picture's blocks, but at least 20. |
-| `theme` | One of dutch, food, animals, nature, winter, things (the `THEMES` map in `src/shell.html`). |
+| `theme` | One of dutch, food, animals, horses, pirates, nature, winter, things (the `THEMES` map in `src/shell.html`). It decides the level's group in the level picker's Theme view; without one the level lands in Other. |
 
 Never hand-edit `index.html`. It is built from `src/shell.html`, `engine.js` and `levels.js` by `python3 src/build.py`, which also re-verifies every level with the solver and fails the build if one is unsolvable.
 
@@ -154,7 +154,7 @@ The rules above still apply: use your own photos or free-licensed ones, no brand
 ## Checklist before opening the pull request
 
 - [ ] All rows are the same length; only palette letters and `.` are used.
-- [ ] Unique `id`, short `name`, fitting `emoji`, optional `theme` is a known theme.
+- [ ] Unique `id`, short `name`, fitting `emoji`, `theme` is a known theme.
 - [ ] Picture is original and recognisable at phone size.
 - [ ] At least two colours are fully buried at the start.
 - [ ] `stacks` came from the generator; `E.solve` returns `solvable: true` with 5 slots.
