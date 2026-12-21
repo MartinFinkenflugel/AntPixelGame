@@ -54,6 +54,50 @@ Needs Python 3 and Node.
 
 The build stamps a version into the About panel, such as `2026-01-31 14:05 UTC · 1a2b3c4`: the build time and the last commit that changed `src/`, `engine.js` or `levels.js`. A `+` after the commit means the build also held source changes that were not committed yet. For a clean version, commit the sources first, then build and commit `index.html`.
 
+## Turn your own pictures into levels (Ubuntu)
+
+Works on Ubuntu 24.04 or newer. On 22.04 the packaged Node is too old: leave `nodejs` out of the first command and run `sudo snap install node --classic` instead.
+
+**1. Install, once.** Open a terminal and run:
+
+```
+sudo apt update
+sudo apt install git nodejs python3-pil
+git clone https://github.com/MartinFinkenflugel/AntPixelGame.git
+cd AntPixelGame
+```
+
+Next time, start with `cd AntPixelGame` and `git pull`.
+
+**2. Draw the picture.** This takes a second and changes nothing in the game:
+
+```
+python3 tools/photo2level.py ~/Pictures/mug.jpg --id mug --name "Red mug" --emoji ☕ --no-stacks
+xdg-open photo-levels/mug.png
+```
+
+Not happy with it? See the [table of fixes](docs/level-generation-guide.md#shortcut-start-from-a-photo-or-image), or run `python3 tools/photo2level.py --help`.
+
+For a zip of pixel art, leave out `--id` and `--name`; `all.png` shows every picture:
+
+```
+python3 tools/photo2level.py ~/Downloads/sprites.zip --no-stacks
+xdg-open photo-levels/all.png
+```
+
+**3. Add it to the game and play it.** Use a new branch, never `main`. The first tool command makes the puzzle, which takes a few seconds per picture:
+
+```
+git switch -c add-mug
+python3 tools/photo2level.py ~/Pictures/mug.jpg --id mug --name "Red mug" --emoji ☕ --insert
+node engine.test.js && python3 src/build.py
+xdg-open index.html
+```
+
+For a zip, pick the good ones with `--only fox,owl` (the names shown in `all.png`), then correct their names and emoji in `levels.js` and build again.
+
+**4. Keep it or undo it.** To undo everything: `git restore levels.js index.html`. To keep it, commit `levels.js` and `index.html`, push the branch and open a pull request. The game goes live only after the merge. Only use pictures you made yourself or that are free to share.
+
 ## License
 
 Ant Pixel Game is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (Creative Commons Attribution-NonCommercial 4.0 International). See [LICENSE](LICENSE) for the full text.

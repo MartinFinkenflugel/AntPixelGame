@@ -88,7 +88,7 @@ def native_size(im):
     im = im.copy()
     im.paste((0, 0, 0, 0), mask=im.getchannel('A').point(lambda a: 255 * (a < 128)))
     k = gcd(*im.size)
-    for turned in (im, im.transpose(Image.Transpose.TRANSPOSE)):
+    for turned in (im, im.transpose(Image.TRANSPOSE)):
         raw, n = turned.tobytes(), turned.width * 4
         for y in range(1, turned.height):
             if k == 1:
