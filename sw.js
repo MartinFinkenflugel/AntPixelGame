@@ -4,6 +4,7 @@
 const CACHE = 'antpixels-v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const TIMEOUT_MS = 4000;
+const ROOT = new URL('./', location.href).href;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -16,16 +17,22 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // Only the game page itself may fill the offline page; other pages on this site (README, images) must not replace it.
+  const isGame = url.href.split(/[?#]/)[0] === ROOT || url.href.split(/[?#]/)[0] === ROOT + 'index.html';
+  const key = isGame ? './index.html' : req;
+  const hit = caches.open(CACHE).then(c => c.match(key, { ignoreSearch: true }));
+  const net = fetch(req, { cache: 'no-cache' }).then(async res => {
+    // Finished before the worker may stop (see waitUntil below), or iOS can drop the save half way.
+    if (!res.ok) return { res };
+    const copy = res.clone();
+    return { res, saved: caches.open(CACHE).then(c => c.put(key, copy)).catch(() => {}) };
+  });
+  e.waitUntil(net.then(n => n.saved, () => {}));
   e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const key = req.mode === 'navigate' ? './index.html' : req;
-    const net = fetch(req, { cache: 'no-cache' }).then(res => {
-      if (res.ok) cache.put(key, res.clone());
-      return res;
-    });
-    const cached = await cache.match(key, { ignoreSearch: true });
-    if (!cached) return net;
+    const cached = await hit;
+    if (!cached) return (await net).res;
     const timeout = new Promise(r => setTimeout(() => r(cached), TIMEOUT_MS));
-    return Promise.race([net.catch(() => cached), timeout]);
+    // Offline, a server error or a wifi login page: play the saved copy.
+    return Promise.race([net.then(n => n.res.ok ? n.res : cached, () => cached), timeout]);
   })());
 });
