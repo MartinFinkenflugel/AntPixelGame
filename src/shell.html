@@ -42,7 +42,7 @@
   .ib.busy svg { animation:spin 1s linear infinite; }
   @keyframes flash { 50% { background:#ffd0a6; transform:scale(1.12); } }
   @keyframes spin { to { transform:rotate(360deg); } }
-  #lvl { font-size:28px; line-height:1; display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 auto; justify-content:center; }
+  #lvl { line-height:1; display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 auto; justify-content:center; }
   #lvlTxt { display:flex; flex-direction:column; font-size:13px; line-height:1.2; min-width:0; }
   #lvlNum { font-size:15px; }
   #lvlName { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:30vw; }
@@ -56,7 +56,11 @@
     display:flex; flex-direction:column; align-items:center; gap:18px; max-width:92vw;
     max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto; animation:pop .25s cubic-bezier(.3,1.6,.5,1); }
   @keyframes pop { from { transform:scale(.7); } }
-  .big { font-size:64px; line-height:1; }
+  .pic { image-rendering:pixelated; object-fit:contain; flex:none; }   /* small puzzle picture, see drawPic() */
+  #lvlPic { width:38px; height:38px; }
+  #infoPic { width:32px; height:32px; }
+  #stuckPic { width:150px; height:150px; }
+  .lv .pic { position:absolute; left:12%; top:12%; width:76%; height:76%; }   /* absolute, so tall pictures cannot stretch the button */
   .row { display:flex; gap:16px; flex:none; }
   .row .ib { width:76px; height:76px; border-radius:24px; }
   .row .ib svg { width:38px; height:38px; }
@@ -66,8 +70,9 @@
   #lvTabs button { flex:1; min-height:44px; border:0; border-radius:12px; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation; }
   #lvTabs button[aria-pressed=true] { background:var(--btn); }
   #lvGrid { min-height:0; width:min(316px, 100%); max-height:min(62vh, calc(100vh - 256px)); overflow:auto; padding:0 4px 10px; }
-  .lvHead { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; gap:12px; margin:0 -4px; padding:10px 6px 8px; background:var(--bg); font-size:16px; font-weight:800; }
-  .lvHead span { font-weight:600; opacity:.75; }
+  .lvHead { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:8px; margin:0 -4px; padding:10px 6px 8px; background:var(--bg); font-size:16px; font-weight:800; }
+  .lvHead .pic { width:26px; height:26px; }
+  .lvHead span { margin-left:auto; font-weight:600; opacity:.75; }
   .lvSec { display:grid; grid-template-columns:repeat(4, minmax(0, 68px)); gap:12px; padding:4px 0 10px; }
   .lv { width:100%; height:auto; aspect-ratio:1; font-size:min(38px, 10.5vw); border-radius:20px; }
   .lv.cur { outline:3px solid var(--accent); }
@@ -85,8 +90,8 @@
   #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
   @media (min-width:560px) { #lvGrid { width:476px; } .lvSec { grid-template-columns:repeat(6, minmax(0, 68px)); } }
   @media (min-width:800px) { #lvGrid { width:636px; } .lvSec { grid-template-columns:repeat(8, minmax(0, 68px)); } }
-  @media (min-width:700px) and (min-height:600px) { #lvl { font-size:34px; gap:8px; } #lvlTxt { font-size:16px; } #lvlNum { font-size:19px; } .info { max-width:460px; font-size:15px; } }
-  @media (max-height:480px) { #ovWin .big { display:none; } }
+  @media (min-width:700px) and (min-height:600px) { #lvl { gap:8px; } #lvlPic { width:46px; height:46px; } #lvlTxt { font-size:16px; } #lvlNum { font-size:19px; } .info { max-width:460px; font-size:15px; } }
+  @media (max-height:480px) { #stuckPic { width:100px; height:100px; } }
   [hidden] { display:none !important; }
   .shake { animation:shake .3s; }
   @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
@@ -99,7 +104,7 @@
     <button class="ib" id="bLevels" aria-label="Levels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
     <button class="ib" id="bShare" aria-label="Share with friends"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
     </div>
-    <div id="lvl"><span id="lvlEmoji"></span><span id="lvlTxt"><b id="lvlNum"></b><span id="lvlName"></span></span><span class="chk">✔</span></div>
+    <div id="lvl"><canvas class="pic" id="lvlPic"></canvas><span id="lvlTxt"><b id="lvlNum"></b><span id="lvlName"></span></span><span class="chk">✓</span></div>
     <div style="display:flex;gap:10px">
       <button class="ib" id="bDbg" aria-label="Debug: ant timing"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
       <button class="ib" id="bSpeed" aria-label="Fast ants"><svg viewBox="0 0 24 24"><path d="M3 6l8 6-8 6z"/><path d="M12 6l8 6-8 6z"/></svg></button>
@@ -118,7 +123,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <div class="ov hidden" id="ovStuck"><div class="card">
-  <div class="big">🐜💤</div>
+  <canvas class="pic" id="stuckPic" role="img" aria-label="What is left of the picture"></canvas>
   <div class="row">
     <button class="ib go" id="sUndo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="ib" id="sRestart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
@@ -127,7 +132,6 @@
 
 <div class="ov hidden" id="ovWin"><div class="card">
   <canvas id="winPic" width="160" height="160"></canvas>
-  <div class="big">🐜🎉</div>
   <div class="row">
     <button class="ib" id="wLevels" aria-label="Levels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
     <button class="ib" id="wReplay" aria-label="Play again"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
@@ -140,7 +144,7 @@
   <label class="dbg">Walk speed <b id="vWalk"></b><input type="range" id="dWalk" min="30" max="800" step="10"></label>
   <label class="dbg">Gap between ants <b id="vGap"></b><input type="range" id="dGap" min="0" max="500" step="10"></label>
   <label class="dbg">Chomp time <b id="vChomp"></b><input type="range" id="dChomp" min="50" max="800" step="10"></label>
-  <div style="font-size:13px;opacity:.7">The ⏩ button multiplies all of these by 2.6.</div>
+  <div style="font-size:13px;opacity:.7">The fast button multiplies all of these by 2.6.</div>
   <div class="row" style="justify-content:center">
     <button class="ib" id="dReset" aria-label="Reset to defaults"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
     <button class="ib go" id="dClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
@@ -160,7 +164,7 @@
 </div></div>
 
 <div class="ov hidden" id="ovInfo"><div class="card info">
-  <div style="font-weight:800">🐜 Ant Pixel Game</div>
+  <div style="font-weight:800;display:flex;align-items:center;gap:8px"><canvas class="pic" id="infoPic" aria-hidden="true"></canvas>Ant Pixel Game</div>
   <p>© 2026 MartinFinkenflugel. Licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>: you may share and adapt it with credit, but not for commercial use. <a href="https://github.com/MartinFinkenflugel/AntPixelGame" target="_blank" rel="noopener">Source on GitHub</a>.</p>
   <p>Pirate pictures adapted from the <a href="https://opengameart.org/content/pirate-36-piece-pack-24x24pixels" target="_blank" rel="noopener">Pirate 36 piece pack</a> by woodsmoke (CC0).</p>
   <p>An independent, non-commercial hobby project, not affiliated with any other game, company or brand. All other pixel art is original; any resemblance to real people, brands, trademarks or copyrighted works is coincidental and unintentional.</p>
@@ -527,7 +531,7 @@ function loadLevel(i) {
 }
 
 function updateHud() {
-  document.getElementById('lvlEmoji').textContent = level.emoji || '🐜';
+  drawPic(document.getElementById('lvlPic'), level);
   document.getElementById('lvlNum').textContent = '#' + (levelIdx + 1);
   document.getElementById('lvlName').textContent = level.name || '';
   document.getElementById('lvl').classList.toggle('done', !!Store.data.done[level.id]);
@@ -751,8 +755,19 @@ function draw(now) {
 
 // ================= ui =================
 const $ = id => document.getElementById(id);
+// Small picture of a puzzle: one canvas pixel per block, empty edges trimmed, enlarged by CSS (.pic).
+// `cells` (flat colour keys, null = eaten) draws a half-eaten board instead of the full picture.
+function drawPic(pc, lv, cells) {
+  const w = lv.rows[0].length, at = (x, y) => lv.palette[cells ? cells[y * w + x] : lv.rows[y][x]];
+  let x0 = w, y0 = lv.rows.length, x1 = -1, y1 = -1;
+  lv.rows.forEach((row, y) => { for (let x = 0; x < w; x++) if (lv.palette[row[x]]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+  pc.classList.add('pic'); pc.width = x1 - x0 + 1; pc.height = y1 - y0 + 1;
+  const g = pc.getContext('2d');
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = at(x, y); if (c) { g.fillStyle = c; g.fillRect(x - x0, y - y0, 1, 1); } }
+  return pc;
+}
 function hideOverlays() { ['ovStuck', 'ovWin', 'ovLevels'].forEach(id => $(id).classList.add('hidden')); }
-function showStuck() { Stats.failed(level); Sfx.stuck(); buzz([20, 60, 20]); $('ovStuck').classList.remove('hidden'); }
+function showStuck() { Stats.failed(level); Sfx.stuck(); buzz([20, 60, 20]); drawPic($('stuckPic'), level, vcells); $('ovStuck').classList.remove('hidden'); }
 function showWin() {
   Store.data.done[level.id] = true; Store.save(); updateHud();
   Stats.solved(level);
@@ -766,20 +781,21 @@ function showWin() {
   $('ovWin').classList.remove('hidden');
 }
 function showInfo() {
+  drawPic($('infoPic'), level);
   $('ovInfo').classList.remove('hidden');
   Stats.totals().then(([players, solved]) => {
-    $('iStats').textContent = '🐜 ' + players + ' players · ' + solved + ' puzzles solved';
+    $('iStats').textContent = players + ' players · ' + solved + ' puzzles solved';
     $('iStats').style.display = '';
   }).catch(() => {});
 }
 // Level picker groups. Difficulty bands use the baked score (see docs/level-generation-guide.md):
 // up to 100 = how often random play fails, +100 for each simple strategy that also loses.
-const BANDS = [[29, '🌱 Easy'], [100, '🙂 Medium'], [200, '🤔 Hard'], [299, '🔥 Very hard'], [Infinity, '🌋 Extreme']];
-const THEME_LABELS = { dutch: '🌷 Dutch', food: '🍓 Food', animals: '🐢 Animals', horses: '🐴 Horses', pirates: '🏴‍☠️ Pirates',
-  nature: '🌻 Nature', winter: '⛄ Winter', things: '🎁 Things', other: '🐜 Other' };
-function levelGroups() {   // [{ label, items: [level index] }], empty groups left out
+const BANDS = [[29, 'Easy', 'ladybug'], [100, 'Medium', 'turtle'], [200, 'Hard', 'robot'], [299, 'Very hard', 'castle'], [Infinity, 'Extreme', 'volcano']];   // [top score, label, heading picture (level id)]
+const THEME_LABELS = { dutch: ['Dutch', 'windmill'], food: ['Food', 'strawberry'], animals: ['Animals', 'penguin'], horses: ['Horses', 'horseface'], pirates: ['Pirates', 'pirateflag'],
+  nature: ['Nature', 'sunflower'], winter: ['Winter', 'snowman'], things: ['Things', 'gift'], other: ['Other', ''] };   // [label, heading picture (level id)]
+function levelGroups() {   // [{ label, pic: level or undefined, items: [level index] }], empty groups left out
   const byTheme = Store.data.group === 'theme', keys = Object.keys(THEME_LABELS);
-  const groups = (byTheme ? keys.map(k => THEME_LABELS[k]) : BANDS.map(b => b[1])).map(label => ({ label, items: [] }));
+  const groups = (byTheme ? keys.map(k => THEME_LABELS[k]) : BANDS.map(b => b.slice(1))).map(([label, id]) => ({ label, pic: LEVELS.find(l => l.id === id), items: [] }));
   LEVELS.forEach((lv, i) => {
     const score = (lv.meta && lv.meta.difficulty) || 0, t = keys.indexOf(themeOf(lv));
     groups[byTheme ? (t < 0 ? keys.length - 1 : t) : BANDS.findIndex(b => score <= b[0])].items.push(i);
@@ -794,15 +810,16 @@ function showLevels() {
   const g = $('lvGrid'); g.innerHTML = '';
   let cur = null;
   document.querySelectorAll('#lvTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === Store.data.group));
-  levelGroups().forEach(({ label, items }) => {
+  levelGroups().forEach(({ label, pic, items }) => {
     const head = document.createElement('div'), sec = document.createElement('div'), n = document.createElement('span');
     head.className = 'lvHead'; head.setAttribute('role', 'heading'); head.setAttribute('aria-level', '2'); head.textContent = label;
+    if (pic) head.prepend(drawPic(document.createElement('canvas'), pic));
     n.textContent = items.filter(i => Store.data.done[LEVELS[i].id]).length + '/' + items.length; head.appendChild(n);
     sec.className = 'lvSec';
     items.forEach(i => {
       const lv = LEVELS[i], b = document.createElement('button');
       b.className = 'ib lv' + (i === levelIdx ? ' cur' : ''); b.setAttribute('aria-label', lv.name || ('Level ' + (i + 1)));
-      b.textContent = lv.emoji || '🐜';
+      b.appendChild(drawPic(document.createElement('canvas'), lv));
       if (Store.data.done[lv.id]) { const t = document.createElement('span'); t.className = 'tick'; t.textContent = '✓'; b.appendChild(t); }
       b.onclick = () => { Sfx.pick(); loadLevel(i); };
       if (i === levelIdx) cur = b;
@@ -892,9 +909,9 @@ let toastT = 0;
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2200); }
 async function share() {
   Sfx.pick();
-  const data = { title: 'Ant Pixels', text: 'Help the ants eat the picture! 🐜 A free puzzle game with no ads.', url: SHARE_URL };
+  const data = { title: 'Ant Pixels', text: 'Help the ants eat the picture! A free puzzle game with no ads.', url: SHARE_URL };
   try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(SHARE_URL); toast('🔗 ✓'); return; } catch (e) {}
+  try { await navigator.clipboard.writeText(SHARE_URL); toast('Link copied ✓'); return; } catch (e) {}
   toast(SHARE_URL, 6000);   // last resort: show the link so it can be copied by hand
 }
 $('bShare').onclick = share;
@@ -907,7 +924,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 // test hook for automated checks
 window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };
 
-if (!LEVELS.length) { document.body.innerHTML = '<div class="big" style="padding:40px;text-align:center">🐜❓</div>'; return; }
+if (!LEVELS.length) { document.body.innerHTML = '<div style="padding:40px;text-align:center">No levels found</div>'; return; }
 loadLevel(levelIdx);
 })();
 // Offline cache: only on the hosted site (not when opened as a local file or inside a sandboxed preview).

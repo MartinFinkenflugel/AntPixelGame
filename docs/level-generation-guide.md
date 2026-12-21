@@ -39,7 +39,7 @@ Every level is one object in the `LEVELS` array in `levels.js`. The engine docum
 | --- | --- |
 | `id` | Unique, lowercase, no spaces. Used in stats event names, so never rename an existing one. |
 | `name` | Short display name, 1 to 3 words. |
-| `emoji` | One emoji that matches the picture. |
+| `emoji` | Optional label for the source file. The game shows a small version of the picture instead. |
 | `palette` | One lowercase letter per colour mapped to a hex colour. Never use `.` as a key. |
 | `rows` | All rows the same length. `.` is empty; every other character must be in `palette`. |
 | `pack` | `2` for the big, hard levels (all new levels). |
