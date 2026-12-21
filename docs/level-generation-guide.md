@@ -119,6 +119,38 @@ Steps 4 to 6 are mechanical and must be run, not reasoned about.
 7. Open `index.html` in a browser, play the level once with the hint button, and take a screenshot to check it looks right.
 8. Commit on a new branch and open a pull request for Martin to review. Never push to main, and never merge without Martin asking.
 
+## Shortcut: start from a photo or image
+
+`tools/photo2level.py` does steps 3 to 5 from a picture file (needs Python 3 with Pillow, and Node):
+
+```
+python3 tools/photo2level.py mug.jpg --id mug --name "Red mug" --emoji ☕ --no-stacks   # draw only, fast
+python3 tools/photo2level.py mug.jpg --id mug --name "Red mug" --emoji ☕ --insert      # stacks + levels.js
+```
+
+It cuts out the background, reduces the colours, adds a dark outline, picks the biggest size within 44 columns and 1080 blocks, prints the grid and which colours are buried, then keeps the hardest layout from `tools/hardgen.js`. **Always look at the preview** in `photo-levels/<id>.png` (git-ignored) before using `--insert`, then continue with steps 6 to 8.
+
+**Zip files of pixel art** work too; every image inside becomes a level, with its id and name taken from the file name:
+
+```
+python3 tools/photo2level.py sprites.zip --theme animals --no-stacks                 # draw all, then look at photo-levels/all.png
+python3 tools/photo2level.py sprites.zip --theme animals --only fox,owl --insert     # add the good ones
+```
+
+Images up to 64 pixels, also when saved enlarged, count as pixel art: they keep their exact pixels at the biggest scale that fits (1x to 3x), and get an outline only if they have no dark one. Fix the emoji and names in `levels.js` afterwards; a zip gives every level the same `--emoji`. Sprite sheets (many sprites in one image) are not split. Check the pack's licence and credit the artist in the README's Third-party art section.
+
+| If the preview shows | Try |
+| --- | --- |
+| Holes in the subject | `--tolerance 10` (default 18) |
+| Bits of background left | `--tolerance 25`, `--bg "#rrggbb"`, or `--crop x,y,w,h` |
+| The subject fills the whole photo | `--bg none`, usually with `--crop` |
+| Muddy or missing colours | `--colors 7`, `--vivid 1.6` |
+| Too fussy | `--colors 5`, or `--scale 2` for chunky 2x2 blocks |
+
+What works: one subject with clear colours on a plain, contrasting background, or a PNG with a transparent background. What does not: close-ups, busy scenes and subjects in one colour family (a tabby cat's face turns to mud). Photos keep more detail at 1x, so that is the default here, unlike hand-drawn art.
+
+The rules above still apply: use your own photos or free-licensed ones, no brands or characters. The repo is public, so do not commit the photo itself.
+
 ## Checklist before opening the pull request
 
 - [ ] All rows are the same length; only palette letters and `.` are used.
