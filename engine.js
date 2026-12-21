@@ -54,8 +54,8 @@
  *     game.undo()               -> bool  (unlimited)
  *     game.canUndo()            -> bool
  *     game.restart()            back to start (keeps extra-slot setting)
- *     game.hint(opts?)          -> stack index of the first move of a winning
- *                                  line, or -1 if no win is possible from here
+ *     game.hint(opts?)          -> stack index of the first move of the winning
+ *                                  line that eats soonest, or -1 if no win is possible from here
  *                                  (suggest Undo). opts: {maxNodes}
  *     game.setExtraSlot(on)     -> bool (false if turning off would drop a
  *                                  slotted tile)
@@ -80,7 +80,7 @@
  *  Solver:
  *   solve(state, {maxNodes=200000}) -> {solvable:true|false|null, moves:[stackIdx],
  *                                       nodes, deadEnds}   (null = gave up)
- *   hint(state, opts)            -> stackIdx or -1
+ *   hint(state, opts)            -> stackIdx or -1 (winning line that eats soonest)
  *   randomPlayouts(state, {playouts=200, seed=1}) -> win rate 0..1
  *
  *  Level pipeline:
@@ -469,7 +469,25 @@
   function hint(s, opts) {
     if (status(s) !== 'playing') return -1;
     var r = solve(s, opts);
-    return r.solvable ? r.moves[0] : -1;
+    if (!r.solvable) return -1;
+    // Any winning line would do, but the solver's may first park tiles that cannot eat yet. Suggest the
+    // winning line with the fewest taps until ants eat something: search tap by tap through the lines that
+    // eat nothing (never longer than the free slots), then prefer more free slots, then more blocks eaten.
+    var level = [{ first: -1, s: s }];
+    while (level.length) {
+      var waiting = [], eating = [];
+      level.forEach(function (n) {
+        legalMoves(n.s).forEach(function (m) {
+          var ns = applyMove(n.s, m, true).state;
+          (ns.remaining < s.remaining ? eating : waiting).push({ first: n.first < 0 ? m : n.first, s: ns,
+            free: ns.slots.filter(function (x) { return !x; }).length });
+        });
+      });
+      eating.sort(function (a, b) { return (b.free - a.free) || (a.s.remaining - b.s.remaining); });
+      for (var i = 0; i < eating.length; i++) if (solve(eating[i].s, opts).solvable) return eating[i].first;
+      level = waiting;
+    }
+    return r.moves[0];
   }
 
   function randomPlayouts(s, opts) {
