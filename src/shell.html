@@ -169,7 +169,7 @@
   <p>Pirate pictures adapted from the <a href="https://opengameart.org/content/pirate-36-piece-pack-24x24pixels" target="_blank" rel="noopener">Pirate 36 piece pack</a> by woodsmoke (CC0).</p>
   <p>An independent, non-commercial hobby project, not affiliated with any other game, company or brand. All other pixel art is original; any resemblance to real people, brands, trademarks or copyrighted works is coincidental and unintentional.</p>
   <p id="iStats" style="font-weight:700;display:none"></p>
-  <p>No ads, no accounts, no cookies. The game sends anonymous counts (a new player, a visit, a puzzle solved) to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data.</p>
+  <p>No ads, no accounts, no cookies. The game sends anonymous counts to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data. It counts new players, visits, roughly how long a session lasts, and how often each puzzle is played, solved, left unfinished, failed, undone or restarted.</p>
   <p>Provided "as is", without warranty of any kind.</p>
   <p id="iVersion" style="opacity:.7">Version: __VERSION__</p>
   <button class="ib go" id="iClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
@@ -204,7 +204,7 @@ const Stats = {
   host: 'martinfinkenflugel.github.io',   // the live site; change this when the game moves
   gap: 500,                         // ms between counts: GoatCounter refuses more than 4 per second
   key: 'antpixels.stats',
-  data: { counted: false, queue: [] },
+  data: { counted: false, queue: [], session: null, open: '' },   // session: see tick(); open = id of the puzzle being played, see left()
   get on() {
     return !!this.code && location.protocol === 'https:' && location.hostname === this.host && !navigator.webdriver;
   },
@@ -242,13 +242,39 @@ const Stats = {
       this.data.counted = true; this.save(); this.event('new-player');
     } else this.flush();
     window.addEventListener('online', () => this.flush());
+    this.tick(false);
+    document.addEventListener('pointerdown', () => this.tick(true), { capture: true });
+    document.addEventListener('visibilitychange', () => this.tick(document.hidden));   // hiding ends a stretch of play, coming back starts one
+  },
+  // Session time: the time between touches, added up on the device. A long pause counts as `idle` at most, and time
+  // with the game closed or hidden not at all. A session ends after a break of `rest`. Nobody can tell a break from
+  // the end while it lasts, so the count goes out when the player is back, and only as a range, never as a time.
+  idle: 2 * 60e3, rest: 30 * 60e3,
+  ranges: [[2, 'under-2m'], [5, '2-5m'], [15, '5-15m'], [Infinity, 'over-15m']],   // [below this many minutes, name]
+  tick(playing) {   // playing: was the game in use since the last tick?
+    const now = Date.now(), s = this.data.session, gap = s ? Math.max(0, now - s.last) : 0;
+    if (s && gap <= this.rest) { if (playing) s.ms += Math.min(gap, this.idle); s.last = now; this.save(); return; }
+    this.data.session = { ms: 0, last: now }; this.save();
+    if (s) this.event('session-' + this.ranges.find(r => s.ms < r[0] * 60e3)[1]);
   },
   // popularity: a level counts as played on its first move, once per level per app open (restarts don't add)
   playedNow: {},
   played(lv) {
+    if (this.on && this.data.open !== lv.id) { this.data.open = lv.id; this.save(); }
     if (this.playedNow[lv.id]) return;
     this.playedNow[lv.id] = true;
     this.event('played-' + lv.id); this.event('theme-played-' + themeOf(lv));
+  },
+  // unfinished: the player made a move, never solved the puzzle and went to another one. `open` is saved, so a puzzle
+  // the player comes back to after closing the game is still being played. Like played, once per level per app open.
+  leftNow: {},
+  left(next, won) {
+    const lv = LEVELS.find(l => l.id === this.data.open);
+    if (!this.data.open || lv === next) return;
+    this.data.open = ''; this.save();
+    if (!lv || won || Store.data.done[lv.id] || this.leftNow[lv.id]) return;
+    this.leftNow[lv.id] = true;
+    this.event('unfinished'); this.event('unfinished-' + lv.id); this.event('theme-unfinished-' + themeOf(lv));
   },
   // per attempt (a level load or restart): a failure and an undo count at most once, so the numbers read as
   // "attempts that got stuck" and "attempts where the player undid"; every restart counts
@@ -531,6 +557,7 @@ function syncVisual() {
 
 function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
+  Stats.left(level, !!state && A.status(state) === 'won');   // won: also while the last ants are still walking
   Store.data.last = levelIdx;
   state = A.newGame(level, nSlots()); run = String(nSlots()); saveGame(); history = []; queue = []; hint = -1; confetti = []; showBack(0);
   L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
