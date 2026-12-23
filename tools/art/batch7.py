@@ -214,7 +214,7 @@ bbbr..bbbrbyy
 ......rwyywr
 ......rrwwrr
 .......rrrr"""))
-horse('chessknight','Chess knight','♞',{'t':'#efc98f','l':'#fff0d0','d':'#b9783a','g':'#3f9e3a','k':'#3a2a12'},pad("""
+horse('chessknight','Chess knight','♞',{'t':'#e6b571','l':'#fff0d0','d':'#b9783a','g':'#3f9e3a','k':'#3a2a12'},pad("""
 ....t..t
 ...ttttdd
 ..tlltttdd
@@ -270,7 +270,7 @@ rows=grid(13,13,ros)
 rows=stamp(rows,[(5,4),(6,4),(7,4),(4,5),(8,5),(4,6),(8,6),(4,7),(8,7),(4,8),(5,8),(7,8),(8,8)],'w')
 rows+=['..rrr...rrr..','.rrr.....rrr.','.r.r.....r.r.']
 horse('rosette','Horse show ribbon','🏅',{'r':'#d8232a','o':'#ff8c1a','y':'#ffd84a','w':'#ffffff','c':'#1e88e5'},rows)
-horse('ridingboot','Riding boot','👢',{'b':'#7a3f1c','l':'#c57a3e','d':'#4a2410','y':'#ffd400','r':'#e0262f'},pad("""
+horse('ridingboot','Riding boot','👢',{'b':'#7a3f1c','l':'#c57a3e','d':'#3c1b0b','y':'#ffd400','r':'#e0262f'},pad("""
 .....rrrrrrr
 .....ryyyyyr
 .....rrrrrrr

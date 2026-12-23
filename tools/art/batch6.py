@@ -15,7 +15,7 @@ add('moon','Sleepy moon','🌙',{'y':'#ffe066','o':'#f0b400','k':'#3a2a12','p':'
 "...yyyyyyyyyo..",
 ".....yyyyyyy...",
 ])
-add('sun','Sun','🌞',{'o':'#ff8c1a','y':'#ffd400','l':'#fff07a','k':'#3a2a12','p':'#ff8fab'},sym("""
+add('sun','Sun','🌞',{'o':'#ff8c1a','y':'#ffc400','l':'#fff28a','k':'#3a2a12','p':'#ff8fab'},sym("""
 .......o
 ..o....o
 ...o...o
@@ -42,7 +42,7 @@ dddddddd
 .....dlb
 ......db
 .......d"""))
-add('cookie','Cookie','🍪',{'t':'#e6b06a','b':'#a8692a','k':'#4a2a12','l':'#f3cf94'},sym("""
+add('cookie','Cookie','🍪',{'t':'#dc9a50','b':'#a8692a','k':'#4a2a12','l':'#f3cf94'},sym("""
 ....bbb
 ..bbttt
 .bttktt
@@ -56,7 +56,7 @@ btkttlt
 .bttktt
 ..bbttt
 ....bbb"""))
-add('pizza','Pizza slice','🍕',{'c':'#d99a4e','y':'#ffd84a','r':'#d8232a','g':'#4caf3b','o':'#f0a020'},[
+add('pizza','Pizza slice','🍕',{'c':'#b8742f','y':'#ffd84a','r':'#d8232a','g':'#4caf3b','o':'#f0a020'},[
 "cccccccccccccc",
 "cccccccccccccc",
 "yyyyyyyyyyyyyo",
@@ -85,7 +85,7 @@ rrrrrrr
 drrrrrr
 .drrrrr
 ..ddddd"""))
-add('pineapple','Pineapple','🍍',{'g':'#2e7d32','l':'#5fb83a','y':'#ffd400','o':'#e0a800'},sym("""
+add('pineapple','Pineapple','🍍',{'g':'#2e7d32','l':'#5fb83a','y':'#ffd400','o':'#d18f00'},sym("""
 ...g..l
 ....g.l
 ..l.glg
@@ -115,7 +115,7 @@ dpwpdpwp
 ...dddpd
 ....ddsd
 .....dss"""))
-add('icelolly','Ice lolly','🍡',{'r':'#e0262f','o':'#ff8c1a','y':'#ffd400','w':'#ffffff','t':'#d9a066'},sym("""
+add('icelolly','Ice lolly','🍡',{'r':'#e0262f','o':'#ff8c1a','y':'#ffd400','w':'#ffffff','t':'#c8965f'},sym("""
 ...rrr
 ..rrrr
 .rwrrr

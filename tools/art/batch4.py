@@ -52,7 +52,7 @@ ggggggbb
 gdggggbb
 ggggggbb
 ggggggbb"""))
-add('snowman','Snowman','⛄',{'w':'#ffffff','s':'#cfe0ee','k':'#222222','o':'#ff8c1a','r':'#e0262f','b':'#7a4a22'},sym("""
+add('snowman','Snowman','⛄',{'w':'#ffffff','s':'#b7cee3','k':'#222222','o':'#ff8c1a','r':'#e0262f','b':'#7a4a22'},sym("""
 ....kkk
 ....kkk
 ...kkkk
@@ -131,7 +131,7 @@ kooyoook
 .kpvvpkk
 .kppppk.
 ..kkkk.k"""))
-add('turtle','Turtle','🐢',{'d':'#2e5a1e','g':'#5fb83a','y':'#c8e07a','l':'#8bd16b','k':'#222222'},sym("""
+add('turtle','Turtle','🐢',{'d':'#2e5a1e','g':'#3f9a35','y':'#e6ee9c','l':'#8bd16b','k':'#222222'},sym("""
 .......ll
 ......lkl
 .......ll

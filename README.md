@@ -4,6 +4,7 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 
 - **Play:** open `index.html` in a browser.
 - **Offline / Home Screen:** open the GitHub Pages site once while online, then use Share > Add to Home Screen (iPad/iPhone) or Install app (Android Chrome). It then starts and plays without internet. When online it always loads the newest version. On iPad, open it from the Home Screen icon once while online too: iOS keeps that copy (and its progress) separate from Safari.
+- **Keep your progress:** solved puzzles are saved in the browser only. the download button in the puzzle list gives a code that brings them to another device or browser. Use it for Safari too, which can clear the save of a site you did not visit for 7 days; the Home Screen copy is safe from that.
 - **iPad:** plays in portrait and landscape. In landscape the slots, tiles and buttons sit beside the picture.
 - **Plan:** [docs/game-plan.md](docs/game-plan.md)
 - **Add your own level:** [turn a picture into a level](#turn-your-own-pictures-into-levels-ubuntu) or [let an AI draw one](#or-let-an-ai-draw-a-level), then [share it](#share-your-level) with a pull request. Everyone is welcome!
@@ -63,7 +64,7 @@ python3 src/build.py
 ```
 Needs Python 3 and Node.
 
-The build stamps a version into the About panel, such as `2026-01-31 14:05 UTC · 1a2b3c4`: the build time and the last commit that changed `src/`, `engine.js` or `levels.js`. A `+` after the commit means the build also held source changes that were not committed yet. For a clean version, commit the sources first, then build and commit `index.html`.
+The About panel shows when the version you are playing went live. The browser gets that time from the server, so there is nothing to stamp or commit for it.
 
 ## Turn your own pictures into levels (Ubuntu)
 

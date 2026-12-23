@@ -81,6 +81,7 @@ Keep the grid portrait-friendly: wider than about 44 columns gets cramped on a p
 **Colour choice**
 
 - Pick clearly different hues; two near-identical greens confuse kids and colour-blind players.
+- Any two colours in one picture must differ by at least 12 in CIEDE2000, a measure of how different colours look (0 is the same, 100 is black and white). `node engine.test.js` checks this and names the pairs that are too close. `tools/photo2level.py` merges such colours by itself.
 - Use dark outlines (`#222222`, `#3a2a12`) and one highlight colour for a shaded, chunky look.
 - Empty pockets inside the picture (a cup handle, a gap between ropes) are fine; ants reach them only after a neighbouring block is eaten.
 

@@ -17,7 +17,7 @@ Needs Python 3 with Pillow, and Node. See docs/level-generation-guide.md.
 """
 import argparse, io, json, os, re, subprocess, sys, zipfile
 from collections import Counter, deque
-from math import gcd
+from math import atan2, cos, degrees, exp, gcd, hypot, radians, sin
 from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +28,8 @@ IMAGES = ('.png', '.gif', '.bmp', '.webp', '.jpg', '.jpeg')
 MAX_ZIP_IMAGES, MAX_FILE = 300, 20 * 2 ** 20
 DARK = 18                           # lightness under which a colour can serve as the outline
 NEAR = 14                           # Lab distance under which two palette colours are merged
+ALIKE = 12.1                        # least difference() between two colours; engine.test.js refuses levels under 12
+OUTLINE = (34, 34, 34)
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
 N4 = ((0, -1), (0, 1), (-1, 0), (1, 0))
 N8 = N4 + ((-1, -1), (-1, 1), (1, -1), (1, 1))
@@ -49,13 +51,29 @@ def dist(a, b):
     return sum((p - q) ** 2 for p, q in zip(a, b)) ** .5
 
 
+def difference(rgb1, rgb2):
+    """How different two colours look (CIEDE2000): about 10 is a shade of the same colour, 100 is black and white."""
+    (l1, a1, b1), (l2, a2, b2) = ((l / .8, a / 1.3, b / 1.3) for l, a, b in (lab(rgb1), lab(rgb2)))
+    pow7 = lambda c: (c ** 7 / (c ** 7 + 25 ** 7)) ** .5
+    g = 1.5 - .5 * pow7((hypot(a1, b1) + hypot(a2, b2)) / 2)
+    c1, c2 = hypot(a1 * g, b1), hypot(a2 * g, b2)
+    h1, turn = degrees(atan2(b1, a1 * g)), (degrees(atan2(b2, a2 * g)) - degrees(atan2(b1, a1 * g)) + 540) % 360 - 180
+    l, c, h = (l1 + l2) / 2, (c1 + c2) / 2, (h1 + turn / 2) % 360
+    wave = lambda k, shift: cos(radians(k * h + shift))
+    t = 1 - .17 * wave(1, -30) + .24 * wave(2, 0) + .32 * wave(3, 6) - .2 * wave(4, -63)
+    dl = (l2 - l1) / (1 + .015 * (l - 50) ** 2 / (20 + (l - 50) ** 2) ** .5)
+    dc = (c2 - c1) / (1 + .045 * c)
+    dh = 2 * (c1 * c2) ** .5 * sin(radians(turn / 2)) / (1 + .015 * c * t)
+    return (dl ** 2 + dc ** 2 + dh ** 2 - 2 * pow7(c) * sin(radians(60 * exp(-((h - 275) / 25) ** 2))) * dc * dh) ** .5
+
+
 def hexof(rgb):
     return '#%02x%02x%02x' % tuple(rgb)
 
 
 def make_palette(pixels, k):
     """k-means in Lab on [(rgb, count)]. Seeds are picked far apart, so small vivid details
-    keep a colour of their own. Returns at most k rgb colours, near-identical ones merged."""
+    keep a colour of their own. Returns at most k rgb colours, look-alikes merged."""
     pts = [(rgb, lab(rgb), n) for rgb, n in pixels]
     total = sum(n for _, _, n in pts)
     centres = [max(pts, key=lambda p: p[2])[1]]
@@ -73,8 +91,10 @@ def make_palette(pixels, k):
         centres = new
     cols = [[sum(p[2] for p in g), tuple(sum(p[0][i] * p[2] for p in g) / sum(p[2] for p in g) for i in range(3))] for g in groups]
     while len(cols) > 1:
-        d, i, j = min((dist(lab(a[1]), lab(b[1])), i, j) for i, a in enumerate(cols) for j, b in enumerate(cols) if i < j)
-        if d >= NEAR:
+        flat = [tuple(round(v) for v in c) for _, c in cols]
+        d, i, j = min((min(dist(lab(a), lab(b)) / NEAR, difference(a, b) / ALIKE), i, j)
+                      for i, a in enumerate(flat) for j, b in enumerate(flat) if i < j)
+        if d >= 1:
             break
         a, b = cols[i], cols.pop(j)
         n = a[0] + b[0]
@@ -294,7 +314,8 @@ def convert(im, colors=6, cols=None, scale=None, bg='auto', tol=18, outline=True
     if sprite and outline:          # pixel art often has its own dark outline already
         rim = [labels[x, y] for x, y in mask if any((x + dx, y + dy) not in mask for dx, dy in N4)]
         outline = sum(labs[i][0] < 25 for i in rim) < .7 * len(rim)
-    if outline and len(pal) == colors and min(l for l, _, _ in labs) >= DARK:
+    dark = lambda i: labs[i][0] < DARK or difference(pal[i], OUTLINE) < ALIKE
+    if outline and len(pal) == colors and not any(map(dark, range(len(pal)))):
         pal, labs, labels = paint(colors - 1)       # make room for the outline colour
     if not sprite:
         labels = clean_rim(labels)
@@ -303,9 +324,9 @@ def convert(im, colors=6, cols=None, scale=None, bg='auto', tol=18, outline=True
     line = None
     if outline:                     # reuse a very dark palette colour, else add one
         darkest = min(range(len(pal)), key=lambda i: labs[i][0])
-        line = darkest if labs[darkest][0] < DARK else len(pal)
+        line = darkest if dark(darkest) else len(pal)
         if line == len(pal):
-            pal.append((34, 34, 34))
+            pal.append(OUTLINE)
             labs.append(lab(pal[-1]))
 
     def draw(c, k):
