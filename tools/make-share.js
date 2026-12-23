@@ -6,8 +6,10 @@ const LEVEL = 'strawberry', TAPS = 11, BUSY = 4, WALK_MS = 1800;   // the pictur
 (async () => {
   const b = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
   const p = await b.newPage({ viewport: { width: 600, height: 315 }, deviceScaleFactor: 2 });
-  await p.clock.install();   // the ants stand still between steps
+  await p.clock.install({ time: 0 });
+  await p.addInitScript(() => { let n = 1; Math.random = () => (n = n * 16807 % 2147483647) / 2147483647; });   // the same picture every time
   await p.goto('file://' + (process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, 'index.html')));
+  await p.clock.pauseAt(60000);   // from here on the ants move only with runFor
   await p.addStyleTag({ content: `header, footer { display:none !important; }
     .share { position:fixed; text-align:center; line-height:1; font-weight:900; }` });
   await p.evaluate(id => {

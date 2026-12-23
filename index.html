@@ -12,6 +12,19 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Ant Pixels</title>
+<!-- What chat apps and social sites show for a shared link. They need full addresses: change these when the game moves. -->
+<meta name="description" content="Help the ants eat the picture! A free puzzle game with no ads.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ant Pixels">
+<meta property="og:title" content="Ant Pixels">
+<meta property="og:description" content="Help the ants eat the picture! A free puzzle game with no ads.">
+<meta property="og:url" content="https://martinfinkenflugel.github.io/AntPixelGame/">
+<meta property="og:image" content="https://martinfinkenflugel.github.io/AntPixelGame/share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ants carrying away the blocks of a pixel-art picture, next to tiles with colours and numbers">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="A touch-friendly colour-sorting puzzle game where cute ants eat a pixel-art picture block by block. Tap coloured number tiles from the stacks into five slots, and each tile sends that many ants to carry away reachable blocks of its colour. Twenty levels of fruit, animals and Dutch things, with undo, hint and an extra slot, all free.">
 <style>
   :root { --bg:#f4ead8; --ink:#3b2a20; --btn:#fffaf0; --btnEdge:#d9c6a5; --accent:#ff8a3d; }
@@ -126,6 +139,7 @@
   <canvas class="pic" id="stuckPic" role="img" aria-label="What is left of the picture"></canvas>
   <div class="row">
     <button class="ib go" id="sUndo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="ib" id="sExtra" aria-label="Extra slot"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M19.5 2v7M16 5.5h7"/></svg></button>
     <button class="ib" id="sRestart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
   </div>
 </div></div>
@@ -169,13 +183,13 @@
   <p>Pirate pictures adapted from the <a href="https://opengameart.org/content/pirate-36-piece-pack-24x24pixels" target="_blank" rel="noopener">Pirate 36 piece pack</a> by woodsmoke (CC0).</p>
   <p>An independent, non-commercial hobby project, not affiliated with any other game, company or brand. All other pixel art is original; any resemblance to real people, brands, trademarks or copyrighted works is coincidental and unintentional.</p>
   <p id="iStats" style="font-weight:700;display:none"></p>
-  <p>No ads, no accounts, no cookies. The game sends anonymous counts to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data. It counts new players, visits, roughly how long a session lasts, and how often each puzzle is played, solved, left unfinished, failed, undone or restarted.</p>
+  <p>No ads, no accounts, no cookies. The game sends anonymous counts to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data. It counts new players, visits, roughly how long a session lasts, and how often each puzzle is played, solved, left unfinished, failed, undone, restarted or played again.</p>
   <p>Provided "as is", without warranty of any kind.</p>
-  <p id="iVersion" style="opacity:.7">Version: 2026-12-23 09:24 UTC · 33b87ca</p>
+  <p id="iVersion" style="opacity:.7">Version: 2026-12-23 09:38 UTC · 202c3e9</p>
   <button class="ib go" id="iClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
 </div></div>
 
-<script>
+<script id="engine">
 /*
  * engine.js : Ant Pixel Game engine, solver and tile generator.
  * Vanilla JS, no dependencies, no DOM. Paste inside a <script> in index.html
@@ -906,10 +920,20 @@ window.LEVELS = [{"id":"banana","name":"Banana","palette":{"y":"#ffd83b","d":"#e
 'use strict';
 
 // ================= storage =================
+// Copies saved values over the defaults in `data`, but only those of the same kind as the default: damage to a save then
+// costs the damaged part and not the whole game. A default of null takes an object; a name without a default is kept.
+function takeSaved(data, saved) {
+  const kind = v => (v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v);
+  if (kind(saved) !== 'object') return;
+  for (const k of Object.keys(saved)) {
+    const is = kind(saved[k]), want = k in data ? kind(data[k]) : is;
+    if (is === want || (want === 'null' && is === 'object')) data[k] = saved[k];
+  }
+}
 const Store = {
   key: 'antpixels.v1',
   data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty', game: null },   // game = the puzzle in progress, see saveGame()
-  load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
+  load() { try { takeSaved(this.data, JSON.parse(localStorage.getItem(this.key))); } catch (e) {} },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
 };
 Store.load();
@@ -928,7 +952,12 @@ const Stats = {
   get on() {
     return !!this.code && location.protocol === 'https:' && location.hostname === this.host && !navigator.webdriver;
   },
-  load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
+  load() {
+    try { takeSaved(this.data, JSON.parse(localStorage.getItem(this.key))); } catch (e) {}
+    const d = this.data, s = d.session;
+    d.queue = d.queue.filter(n => typeof n === 'string');
+    if (s && !(Number.isFinite(s.ms) && Number.isFinite(s.last))) d.session = null;
+  },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} },
   url(path, event) {
     const q = 'p=' + encodeURIComponent(path) + (event ? '&e=true&ns=1' : '&t=' + encodeURIComponent(document.title)) + '&rnd=' + Math.random().toString(36).slice(2, 7);
@@ -1249,12 +1278,12 @@ function drawAnt(c, x, y, ang, s, ph, carry) {       // cute top-down ant facing
 }
 
 // ================= game state =================
-let levelIdx = Math.min(Store.data.last | 0, Math.max(0, LEVELS.length - 1));
+let levelIdx = Math.max(0, Math.min(Store.data.last | 0, LEVELS.length - 1));
 let level, state, view, run = '', history = [];   // history = [state, run] before every step, newest last
 let vcells = [], vslots = [], ants = [], crumbs = [], flies = [], confetti = [], queue = [];
 let hint = -1, deny = 0, overlayAt = 0, animating = false;
 const DBG0 = { walk: 160, gap: 140, chomp: 260 };   // ant px/s, ms between ants leaving a slot, ms per chomp
-const Dbg = Object.assign({}, DBG0, Store.data.dbg || {});
+const Dbg = Object.assign({}, DBG0); takeSaved(Dbg, Store.data.dbg);
 const allPlayed = () => !!view && view.stacks.every(st => !st.length);   // auto fast-forward once every tile is out
 const speed = () => (Store.data.fast || allPlayed() ? 2.6 : 1);
 // px per ms: a bigger picture (iPad) means longer walks, so ants speed up with it and a puzzle takes as long as on a phone
@@ -1279,7 +1308,7 @@ function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
   Stats.left(level, !!state && A.status(state) === 'won');   // won: also while the last ants are still walking
   Store.data.last = levelIdx;
-  state = A.newGame(level, nSlots()); run = String(nSlots()); saveGame(); history = []; queue = []; hint = -1; confetti = []; showBack(0);
+  state = A.newGame(level, nSlots()); run = String(nSlots()); saveGame(); history = []; queue = []; dropHint(); confetti = []; showBack(0);
   L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
 }
 
@@ -1291,7 +1320,7 @@ function saveGame() {
   Store.save();
 }
 function resume(g) {   // play a saved game again, step by step, so Undo works too; does nothing if the puzzle has changed since
-  if (g.stacks !== JSON.stringify(level.stacks) || !/^[56][\dx]+$/.test(g.run)) return;
+  if (g.stacks !== JSON.stringify(level.stacks) || typeof g.run !== 'string' || !/^[56][\dx]+$/.test(g.run)) return;
   let n = +g.run[0], s = A.newGame(level, n); const past = [];
   for (let i = 1; i < g.run.length; i++) {
     past.push([s, g.run.slice(0, i)]);
@@ -1323,7 +1352,7 @@ function doTap(i) {
   const u = vslots.findIndex(vfree);
   const res = tile && u >= 0 ? A.tap(prev, i) : null;
   if (!res) { Sfx.deny(); buzz(30); deny = performance.now(); kick(); return; }
-  history.push([prev, run]); run += i; state = res.state; view = A.view(state); hint = -1; showBack(0); saveGame();
+  history.push([prev, run]); run += i; state = res.state; view = A.view(state); dropHint(); showBack(0); saveGame();
   Stats.played(level);
   Sfx.pick(); buzz(12);
   const place = res.events.find(e => e.type === 'place'), si = u, now = performance.now();
@@ -1545,7 +1574,7 @@ function drawPic(pc, lv, cells) {
   return pc;
 }
 function hideOverlays() { ['ovStuck', 'ovWin', 'ovLevels'].forEach(id => $(id).classList.add('hidden')); }
-function showStuck() { Stats.failed(level); Sfx.stuck(); buzz([20, 60, 20]); drawPic($('stuckPic'), level, vcells); $('ovStuck').classList.remove('hidden'); }
+function showStuck() { Stats.failed(level); Sfx.stuck(); buzz([20, 60, 20]); drawPic($('stuckPic'), level, vcells); $('sExtra').hidden = Store.data.extra; $('ovStuck').classList.remove('hidden'); }
 function showWin() {
   Sfx.win(); buzz([30, 50, 30, 50, 60]);
   const pc = $('winPic'), g = pc.getContext('2d'), w = level.rows[0].length, h = level.rows.length, s = Math.floor(150 / Math.max(w, h));
@@ -1609,7 +1638,7 @@ function showLevels() {
 function undo() {
   if (!history.length) return;
   Sfx.undo(); buzz(10); Stats.undid(level);
-  [state, run] = history.pop(); queue = []; hint = -1; animating = false;
+  [state, run] = history.pop(); queue = []; dropHint(); animating = false;
   showBack(Math.max(0, back - 1));
   hideOverlays(); syncVisual();
   Store.data.extra = view.slots.length > 5; saveGame();   // the step taken back may be a press on Extra slot
@@ -1631,30 +1660,53 @@ function showBack(n) {
   if (n) u.dataset.back = n; else delete u.dataset.back;
   u.setAttribute('aria-label', n ? 'Undo ' + n + (n === 1 ? ' step' : ' steps') + ' to be able to win' : 'Undo');
 }
-function undosToWinnable() {
-  for (let n = 1; n <= history.length; n++) if (A.hint(history[history.length - n][0]) >= 0) return n;
-  return 0;
+// Works out [stack to tap or -1, undos back to a position that can be won or 0] from the positions of this game,
+// newest first. It can take seconds on a big puzzle, so it runs in a worker: its source goes there together with the
+// engine, and it may use nothing else.
+function findHint(engine, positions) {
+  const h = engine.hint(positions[0]);
+  return [h, h < 0 ? positions.slice(1).findIndex(s => engine.solve(s).solvable) + 1 : 0];
+}
+let hintUrl = '', hintJob = null;   // hintJob = the worker busy with a hint, if any
+function startHint(positions, done) {
+  const here = () => {   // no workers (an old browser, or a page around the game that forbids them): the game waits
+    const t = setTimeout(() => { let r = [-1, 0]; try { r = findHint(ENG, positions); } catch (e) {} done(r); }, 30);
+    return { terminate: () => clearTimeout(t) };
+  };
+  try {
+    hintUrl = hintUrl || URL.createObjectURL(new Blob([$('engine').textContent, '\nonmessage = e => postMessage((' + findHint + ')(AntEngine, e.data));'], { type: 'text/javascript' }));
+    const w = new Worker(hintUrl);
+    w.onmessage = e => done(e.data);
+    w.onerror = e => { e.preventDefault(); if (hintJob === w) hintJob = here(); };
+    w.postMessage(positions);
+    return w;
+  } catch (e) { return here(); }
 }
 function askHint() {
-  const b = $('bHint'); b.classList.add('busy');
-  setTimeout(() => {
-    let h = -1; try { h = A.hint(state); } catch (e) {}
-    b.classList.remove('busy');
+  if (hintJob || A.status(state) === 'won') return;
+  $('bHint').classList.add('busy');
+  hintJob = startHint([state, ...history.map(h => h[0]).reverse()], ([h, undos]) => {
+    dropHint();
     if (h >= 0) { hint = h; Sfx.hint(); kick(); }
-    else { Sfx.deny(); showBack(undosToWinnable()); flashUndo(); }
-  }, 30);
+    else { Sfx.deny(); showBack(undos); flashUndo(); }
+  });
+}
+function dropHint() {   // the position changed, so a hint for the old one is no use, not even one still being worked out
+  hint = -1;
+  if (hintJob) { hintJob.terminate(); hintJob = null; $('bHint').classList.remove('busy'); }
 }
 function toggleExtra() {
-  const want = Store.data.extra ? 5 : 6;
-  if (animating || A.status(state) === 'won') return;
-  const n = A.setSlots(state, want);
-  if (!n) { Sfx.deny(); const b = $('bExtra'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
-  Store.data.extra = !Store.data.extra;
-  history.push([state, run]); run += 'x'; state = n; saveGame(); hint = -1; showBack(0); Sfx.land(); syncVisual(); updateHud(); showEnd();
+  const on = !Store.data.extra, next = A.status(state) === 'won' ? null : A.setSlots(state, on ? 6 : 5);
+  if (!next) { Sfx.deny(); const b = $('bExtra'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+  Store.data.extra = on; history.push([state, run]); run += 'x'; state = next; saveGame(); dropHint(); showBack(0); Sfx.land(); hideOverlays();
+  if (on && animating) {   // the slot is there at once and the ants walk on
+    view = A.view(state); slotMap[vslots.length] = vslots.length; vslots.push(null); layout(); updateHud();
+  } else { syncVisual(); finishTurn(); }   // turning it off moves the waiting tiles, so ants still walking finish at once, as with Undo
 }
 
 cv.addEventListener('pointerdown', e => {
   Sfx.unlock();
+  if (e.button) return;   // only the left mouse button plays; a finger or a pen counts as that one
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   if (y < L.stacksTop) return;
   const i = Math.floor((x - L.kx) / L.colW);
@@ -1671,7 +1723,7 @@ $('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); u
 $('bSpeed').onclick = () => { Store.data.fast = !Store.data.fast; Store.save(); updateHud(); Sfx.pick(); };
 $('bUndo').onclick = undo; $('sUndo').onclick = undo;
 $('bRestart').onclick = restart; $('sRestart').onclick = restart; $('wReplay').onclick = () => restart('replay');
-$('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra;
+$('bHint').onclick = askHint; $('bExtra').onclick = toggleExtra; $('sExtra').onclick = toggleExtra;
 $('wNext').onclick = () => { Sfx.pick(); loadLevel(nextLevel()); };
 $('wLevels').onclick = () => { $('ovWin').classList.add('hidden'); showLevels(); };
 function dbgShow() {
@@ -1705,7 +1757,7 @@ if (window.ResizeObserver) new ResizeObserver(relayout).observe(cv);
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // test hook for automated checks
-window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };
+window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get hint() { return hint; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };
 
 if (!LEVELS.length) { document.body.innerHTML = '<div style="padding:40px;text-align:center">No levels found</div>'; return; }
 const left = Store.data.game, leftIdx = left ? LEVELS.findIndex(l => l.id === left.id) : -1;
