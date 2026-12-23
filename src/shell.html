@@ -115,8 +115,9 @@
     background:var(--ink); color:#fff; padding:10px 16px; border-radius:14px; font-size:15px; z-index:20; pointer-events:none;
     transition:opacity .2s, transform .2s; max-width:90vw; text-align:center; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
   #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
-  @media (max-width:400px) { #lvlName { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:12px; line-height:1.1; } }   /* narrow phone: long names take two lines */
-  @media (max-width:359px) { header { gap:6px; padding:8px; } header > div { gap:6px !important; } header .ib { width:40px; height:40px; } }
+  @media (max-width:430px) { #lvlName { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:12px; line-height:1.1; } }   /* narrow phone: long names take two lines */
+  @media (max-width:374px) { header { gap:6px; padding:8px; } header > div { gap:6px !important; } }
+  @media (max-width:359px) { header .ib { width:40px; height:40px; } }
   @media (min-width:560px) { #lvGrid { width:476px; } .lvSec { grid-template-columns:repeat(6, minmax(0, 68px)); } }
   @media (min-width:800px) { #lvGrid { width:636px; } .lvSec { grid-template-columns:repeat(8, minmax(0, 68px)); } }
   @media (min-width:700px) and (min-height:600px) { #lvl { gap:8px; } #lvlPic { width:46px; height:46px; } #lvlTxt { font-size:16px; } #lvlNum { font-size:19px; } .info { max-width:460px; font-size:15px; } }

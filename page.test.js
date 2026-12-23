@@ -365,14 +365,14 @@ const tests = [
     assert.ok(r.moving > 5, 'the arrow moves at first'); assert.deepStrictEqual([r.resting, r.shown], [0, true]);
   }],
   ['every puzzle name fits on small phones', {}, async p => {
-    for (const width of [320, 360, 375, 390]) {
+    for (const font of ['', 'DejaVu Sans']) for (const width of [320, 360, 375, 390, 401, 412]) {   // the own font, and a wide one
       await p.setViewportSize({ width, height: 700 });
-      const cut = await p.evaluate(async () => {
-        const out = [], el = document.getElementById('lvlName');
+      const cut = await p.evaluate(font => {
+        document.body.style.fontFamily = font; const out = [], el = document.getElementById('lvlName');
         for (const l of LEVELS) { go(l.id); if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1) out.push(l.name); }
         return out;
-      });
-      assert.deepStrictEqual(cut, [], 'cut off at ' + width);
+      }, font);
+      assert.deepStrictEqual(cut, [], 'cut off at ' + width + ' ' + font);
     }
   }],
   ['a progress code brings solved puzzles to another device', { save: { done: { apple: true, bunny: true, gone: true } } }, async p => {
