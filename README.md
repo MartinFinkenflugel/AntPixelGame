@@ -20,6 +20,8 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 | `tools/photo2level.py` | Turns a photo, an image or a zip of pixel art into levels ([how to](docs/level-generation-guide.md#shortcut-start-from-a-photo-or-image)); tests in `tools/photo2level.test.py` |
 | `tools/art/` | Python sources for the pack-2 pictures (drawn at 1x, usually scaled 2x) |
 | `engine.test.js` | Engine tests (`node engine.test.js`) |
+| `page.test.js` | Plays the built page in headless Chrome (`node page.test.js`, needs Playwright) |
+| `.github/workflows/check.yml` | Runs all tests on every pull request, and `python3 src/build.py --check`: is `index.html` exactly what the sources build? |
 | `sw.js`, `manifest.webmanifest`, `*.png` | Offline cache (network first, cached copy when offline), Home Screen manifest and icons |
 | `tools/make-icons.js` | Draws the app icons |
 | `src/shell.html` | UI, rendering, audio, storage |
@@ -45,7 +47,7 @@ An attempt starts when a level is loaded or restarted.
 
 Themes come from the `THEMES` map in `src/shell.html` (dutch, food, animals, horses, pirates, nature, winter, things); a level's own `theme` field in `levels.js` overrides it. The level picker groups by the same themes, or by difficulty band (the `BANDS` list in `src/shell.html`).
 
-Nothing is sent from a local file, localhost or an automated browser. Counts made offline wait in a small queue and go out when the game is next online. The About panel shows the public totals (GoatCounter caches them for up to 4 hours); the full history is in the GoatCounter dashboard. The GoatCounter setting "Allow adding visitor counts on your website" must be on for the totals to show.
+Only the live site (`Stats.host` in `src/shell.html`) sends counts: a copy hosted elsewhere, a local file, localhost or an automated browser sends nothing. Counts made offline wait in a small queue and go out when the game is next online, at most two per second because GoatCounter refuses more than four. The About panel shows the public totals (GoatCounter caches them for up to 4 hours); the full history is in the GoatCounter dashboard. The GoatCounter setting "Allow adding visitor counts on your website" must be on for the totals to show.
 
 ## Build
 
@@ -130,7 +132,7 @@ What makes a level fit:
 - It is kid-friendly and easy to recognise on a phone.
 - It is your own picture, one an AI drew for you, or one with a licence that allows sharing and adapting. Say in the pull request which it is and where it comes from, so artists get credit.
 - It has no brands, logos, or game or cartoon characters, and no recognisable people.
-- `node engine.test.js` and `python3 src/build.py` both finish without errors.
+- `node engine.test.js` and `python3 src/build.py` both finish without errors. GitHub repeats this on your pull request and also checks that `index.html` is exactly what the sources build, so never edit that file by hand.
 
 Do not add the original photo to the commit. By opening a pull request you agree that your level is shared under this project's [license](#license).
 

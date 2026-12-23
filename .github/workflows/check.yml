@@ -1,0 +1,37 @@
+# Runs on every pull request and on main: tests, and a rebuild to prove index.html holds nothing but the sources.
+# Pull requests are other people's code, so this job may only read, and has no secrets.
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: index.html is exactly what the sources build
+        run: python3 src/build.py --check
+      - name: Engine and level tests
+        run: node engine.test.js
+      - name: Page tests, in the Chrome that comes with the runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node page.test.js
+      - name: Photo converter tests
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy python3-pil
+          python3 tools/photo2level.test.py
