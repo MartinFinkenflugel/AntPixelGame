@@ -39,11 +39,17 @@ The game counts players and solved puzzles with [GoatCounter](https://www.goatco
 | `solved` and `solved-<level>` events | every win | puzzles solved total, and which levels get solved |
 | `played-<level>` and `theme-played-<theme>` events | first move in a level, once per level per app open | which puzzles and themes are popular |
 | `theme-solved-<theme>` event | every win | solves per theme |
+| `unfinished`, `unfinished-<level>`, `theme-unfinished-<theme>` | the player made a move and goes to another level without ever having solved this one; once per level per app open | which puzzles players give up on |
 | `failed`, `failed-<level>`, `theme-failed-<theme>` | the player gets stuck; at most once per attempt | failure rate per puzzle |
 | `undo`, `undo-<level>`, `theme-undo-<theme>` | the player undoes; at most once per attempt | how often players need undo |
 | `restart` / `replay` (+ `-<level>`, `theme-…-<theme>`) | every restart; `replay` when replaying after a win | how often players restart |
+| `session-under-2m`, `session-2-5m`, `session-5-15m`, `session-over-15m` | once per session, in the range of its playing time | how long people play |
 
 An attempt starts when a level is loaded or restarted.
+
+A puzzle that is open when the game closes is not unfinished yet: it counts when the player comes back and picks another one, and never if they do not come back.
+
+A session ends after a break of 30 minutes, so closing the game for a moment does not split it. Its time is the time between touches: a pause counts for 2 minutes at most, and time with the game closed or in the background does not count. The count goes out at the first sign of the player after the break, so it shows up on that day in GoatCounter, and the last session of someone who never returns is missing.
 
 Themes come from the `THEMES` map in `src/shell.html` (dutch, food, animals, horses, pirates, nature, winter, things); a level's own `theme` field in `levels.js` overrides it. The level picker groups by the same themes, or by difficulty band (the `BANDS` list in `src/shell.html`).
 

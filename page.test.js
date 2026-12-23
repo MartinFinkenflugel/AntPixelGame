@@ -11,14 +11,14 @@ let browser, passed = 0;
 
 // Opens the game with a save. `counts` collects what the page sends to GoatCounter, which takes `limit` per second.
 async function open(opts) {
-  const o = Object.assign({ url: LIVE, save: {}, queue: [], human: false, limit: 4 }, opts), counts = { taken: [], refused: 0, limit: o.limit };
+  const o = Object.assign({ url: LIVE, save: {}, queue: [], stats: {}, human: false, limit: 4 }, opts), counts = { taken: [], refused: 0, limit: o.limit };
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await ctx.addInitScript(o => {
     if (o.human) Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
     if (sessionStorage.getItem('seeded')) return;   // a reload keeps what the game saved
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem('antpixels.v1', JSON.stringify(Object.assign({ done: {}, mute: true }, o.save)));
-    localStorage.setItem('antpixels.stats', JSON.stringify({ counted: true, queue: o.queue }));
+    localStorage.setItem('antpixels.stats', JSON.stringify(Object.assign({ counted: true, queue: o.queue }, o.stats)));
   }, o);
   let second = 0, n = 0;
   await ctx.route('**/*', r => {
@@ -173,6 +173,54 @@ const tests = [
   ['a copy on another site sends no counts', { human: true, url: 'https://someone-else.github.io/AntPixelGame/', save: { dbg: FAST } }, async (p, counts) => {
     await p.evaluate(async () => { await solve(); await pause(700); });
     assert.deepStrictEqual([counts.taken.length, counts.refused], [0, 0]);
+  }],
+  ['a session is counted after a break, in the range of its playing time', { human: true, save: { dbg: FAST } }, async (p, counts) => {
+    const MIN = 60e3, sessions = () => counts.taken.filter(x => x.startsWith('session'));
+    const back = async (ms, away) => {   // open the game again, `away` ms after a session of `ms`
+      await p.evaluate(([ms, away]) => {
+        const s = JSON.parse(localStorage.getItem('antpixels.stats')); s.session = { ms, last: Date.now() - away }; localStorage.setItem('antpixels.stats', JSON.stringify(s));
+        Date.now = () => 0;   // hiding this page may not touch the session again
+        Storage.prototype.setItem = () => {};
+      }, [ms, away]);
+      await p.again(); await sleep(700);
+      return p.evaluate(() => JSON.parse(localStorage.getItem('antpixels.stats')).session.ms);
+    };
+    assert.deepStrictEqual(sessions(), []);   // the first session is still going on
+    assert.strictEqual(await back(4 * MIN, 29 * MIN), 4 * MIN);   // a short break: the same session, and the break is not play
+    assert.deepStrictEqual(sessions(), []);
+    for (const m of [0, 1.9, 2, 4.9, 5, 14.9, 15, 300]) assert.strictEqual(await back(m * MIN, 31 * MIN), 0);
+    assert.deepStrictEqual(sessions(), ['under-2m', 'under-2m', '2-5m', '2-5m', '5-15m', '5-15m', 'over-15m', 'over-15m'].map(x => 'session-' + x));
+  }],
+  ['playing time adds up between touches, without long pauses and time in the background', { human: true }, async p => {
+    const r = await p.evaluate(() => {
+      const real = Date.now(), MIN = 60e3, out = []; let t = JSON.parse(localStorage.getItem('antpixels.stats')).session.last, hidden = false;
+      Date.now = () => t; Object.defineProperty(document, 'hidden', { get: () => hidden });
+      const after = (min, what) => {
+        t += min * MIN;
+        if (what === 'touch') document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        else { hidden = what === 'hide'; document.dispatchEvent(new Event('visibilitychange')); }
+        out.push(JSON.parse(localStorage.getItem('antpixels.stats')).session.ms / MIN);
+      };
+      after(1, 'touch'); after(1.5, 'touch'); after(10, 'touch'); after(0.5, 'hide'); after(20, 'show'); after(1, 'touch'); after(40, 'touch');
+      return out;
+    });
+    assert.deepStrictEqual(r, [1, 2.5, 4.5, 5, 5, 6, 0]);
+  }],
+  ['leaving a puzzle after a move counts it as unfinished, once, also after a restart or a reload', { human: true, save: { dbg: FAST } }, async (p, counts) => {
+    const go = id => p.evaluate(async id => { __ant.loadLevel(LEVELS.findIndex(l => l.id === id)); }, id), tap = () => p.evaluate(() => play(__ant.A.hint(__ant.state)));
+    const got = async () => {
+      while (await p.evaluate(() => JSON.parse(localStorage.getItem('antpixels.stats')).queue.length)) await sleep(100);
+      return counts.taken.filter(x => x.includes('unfinished'));
+    };
+    const one = id => ['unfinished', 'unfinished-' + id, 'theme-unfinished-animals'];
+    await go('ladybug'); await go('turtle'); await go('ladybug');   // only looked at
+    assert.deepStrictEqual(await got(), []);
+    await tap(); await p.evaluate(() => press('bRestart')); await p.again();   // still the same puzzle
+    assert.deepStrictEqual(await got(), []);
+    await go('turtle'); await go('ladybug'); await tap(); await go('turtle');
+    assert.deepStrictEqual(await got(), one('ladybug'));
+    await p.evaluate(async () => { await solve(); press('wReplay'); }); await tap(); await go('ladybug');   // solved before
+    assert.deepStrictEqual(await got(), one('ladybug'));
   }],
   ['the live site counts a win once', { human: true, save: { dbg: FAST } }, async (p, counts) => {
     await p.evaluate(async () => { await solve(); await pause(3500); });
