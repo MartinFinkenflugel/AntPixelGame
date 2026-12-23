@@ -10,11 +10,12 @@ LEVELS.forEach((lv, i) => {
   const src = Object.assign({}, lv, { grid: lv.rows });
   try {
     if (lv.stacks) {
+      if (!lv.hard || typeof lv.hard.score !== 'number') throw new Error('no hard.score, so the level picker would list it as Easy');
       const st = E.createState(src, lv.stacks, { slots: 5 });
       const res = E.solve(st, { maxNodes: 200000 });
       if (!res.solvable) throw new Error('pre-baked stacks are not solvable with 5 slots');
       const p = E.parseLevel(src), taps = lv.stacks.reduce((a, s) => a + s.length, 0);
-      fixed.push(pub(lv, lv.stacks, { difficulty: lv.hard ? lv.hard.score : null, taps, blocks: p.blocks,
+      fixed.push(pub(lv, lv.stacks, { difficulty: lv.hard.score, taps, blocks: p.blocks,
         estSeconds: Math.round(taps * 3 + p.blocks * 0.2), maxAnts: p.maxAnts }));
     } else {
       const b = E.buildLevel(src, { seed: 1 + i * 7919 });

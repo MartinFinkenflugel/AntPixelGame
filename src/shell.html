@@ -114,9 +114,9 @@
   <canvas id="cv"></canvas>
   <footer>
     <button class="ib" id="bUndo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-    <button class="ib" id="bRestart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
     <button class="ib" id="bHint" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></button>
     <button class="ib" id="bExtra" aria-label="Extra slot"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M19.5 2v7M16 5.5h7"/></svg></button>
+    <button class="ib" id="bRestart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
   </footer>
 </div>
 
@@ -188,7 +188,7 @@
 // ================= storage =================
 const Store = {
   key: 'antpixels.v1',
-  data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty' },
+  data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty', game: null },   // game = the puzzle in progress, see saveGame()
   load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
 };
@@ -504,7 +504,7 @@ function drawAnt(c, x, y, ang, s, ph, carry) {       // cute top-down ant facing
 
 // ================= game state =================
 let levelIdx = Math.min(Store.data.last | 0, Math.max(0, LEVELS.length - 1));
-let level, state, view, history = [];
+let level, state, view, run = '', history = [];   // history = [state, run] before every step, newest last
 let vcells = [], vslots = [], ants = [], crumbs = [], flies = [], confetti = [], queue = [];
 let hint = -1, deny = 0, overlayAt = 0, animating = false;
 const DBG0 = { walk: 160, gap: 140, chomp: 260 };   // ant px/s, ms between ants leaving a slot, ms per chomp
@@ -531,9 +531,30 @@ function syncVisual() {
 
 function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
-  Store.data.last = levelIdx; Store.save();
-  state = A.newGame(level, nSlots()); history = []; queue = []; hint = -1; confetti = []; showBack(0);
+  Store.data.last = levelIdx;
+  state = A.newGame(level, nSlots()); run = String(nSlots()); saveGame(); history = []; queue = []; hint = -1; confetti = []; showBack(0);
   L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
+}
+
+// `run` is the whole game so far in one string: the number of slots at the start, then one character per step
+// (the stack that was tapped, or x for a press on Extra slot). It is saved after every step, so the puzzle is
+// still there when the page reloads or the phone closes the app.
+function saveGame() {
+  Store.data.game = run.length > 1 ? { id: level.id, stacks: JSON.stringify(level.stacks), run } : null;
+  Store.save();
+}
+function resume(g) {   // play a saved game again, step by step, so Undo works too; does nothing if the puzzle has changed since
+  if (g.stacks !== JSON.stringify(level.stacks) || !/^[56][\dx]+$/.test(g.run)) return;
+  let n = +g.run[0], s = A.newGame(level, n); const past = [];
+  for (let i = 1; i < g.run.length; i++) {
+    past.push([s, g.run.slice(0, i)]);
+    if (g.run[i] === 'x') s = A.setSlots(s, n = 11 - n);
+    else { const res = A.tap(s, +g.run[i]); s = res && res.state; }
+    if (!s) return;
+  }
+  state = s; run = g.run; history = past; Store.data.extra = n > 5; saveGame(); syncVisual();
+  if (A.status(state) === 'stuck') Stats.attempt.failed = true;   // counted before the page closed
+  finishTurn();
 }
 
 function updateHud() {
@@ -555,7 +576,7 @@ function doTap(i) {
   const u = vslots.findIndex(vfree);
   const res = tile && u >= 0 ? A.tap(prev, i) : null;
   if (!res) { Sfx.deny(); buzz(30); deny = performance.now(); kick(); return; }
-  history.push(prev); state = res.state; view = A.view(state); hint = -1; showBack(0);
+  history.push([prev, run]); run += i; state = res.state; view = A.view(state); hint = -1; showBack(0); saveGame();
   Stats.played(level);
   Sfx.pick(); buzz(12);
   const place = res.events.find(e => e.type === 'place'), si = u, now = performance.now();
@@ -658,7 +679,7 @@ function finishTurn() {
   vcells = view.cells.slice();
   vslots = view.slots.map(() => null);
   view.slots.forEach((t, e) => { if (t) vslots[slotMap[e]] = { c: t.c, n: t.n }; });
-  if (A.status(state) === 'won') { Store.data.done[level.id] = true; Store.save(); Stats.solved(level); }
+  if (A.status(state) === 'won') { Store.data.done[level.id] = true; Store.data.game = null; Store.save(); Stats.solved(level); }
   updateHud(); showEnd();
 }
 // Won or stuck: show the popup after a short pause, unless the player has moved on by then (undo, restart, other level).
@@ -841,13 +862,19 @@ function showLevels() {
 function undo() {
   if (!history.length) return;
   Sfx.undo(); buzz(10); Stats.undid(level);
-  state = history.pop(); queue = []; hint = -1; animating = false;
+  [state, run] = history.pop(); queue = []; hint = -1; animating = false;
   showBack(Math.max(0, back - 1));
   hideOverlays(); syncVisual();
-  Store.data.extra = view.slots.length > 5; Store.save();   // the step taken back may be a press on Extra slot
-  updateHud(); showEnd();
+  Store.data.extra = view.slots.length > 5; saveGame();   // the step taken back may be a press on Extra slot
+  finishTurn();
 }
-function restart(after) { Stats.restarted(level, typeof after === 'string' ? after : ''); Sfx.undo(); loadLevel(levelIdx); }
+function flashUndo() { const u = $('bUndo'); u.classList.remove('flash'); void u.offsetWidth; u.classList.add('flash'); }
+function restart(after) {   // Undo takes a restart back, so a slip of the finger costs nothing; a won puzzle starts clean
+  const won = A.status(state) === 'won' && !animating, tapped = !won && /\d/.test(run.slice(1));
+  const keep = won ? [] : tapped ? history.concat([[state, run]]) : history;
+  Stats.restarted(level, typeof after === 'string' ? after : ''); Sfx.undo(); loadLevel(levelIdx);
+  history = keep; updateHud(); if (tapped) flashUndo();
+}
 // When no win is possible any more, the hint button points at Undo and shows how many undos lead back to a
 // position that can still be won. The number counts down with each undo.
 let back = 0;
@@ -858,7 +885,7 @@ function showBack(n) {
   u.setAttribute('aria-label', n ? 'Undo ' + n + (n === 1 ? ' step' : ' steps') + ' to be able to win' : 'Undo');
 }
 function undosToWinnable() {
-  for (let n = 1; n <= history.length; n++) if (A.hint(history[history.length - n]) >= 0) return n;
+  for (let n = 1; n <= history.length; n++) if (A.hint(history[history.length - n][0]) >= 0) return n;
   return 0;
 }
 function askHint() {
@@ -867,7 +894,7 @@ function askHint() {
     let h = -1; try { h = A.hint(state); } catch (e) {}
     b.classList.remove('busy');
     if (h >= 0) { hint = h; Sfx.hint(); kick(); }
-    else { Sfx.deny(); showBack(undosToWinnable()); const u = $('bUndo'); u.classList.remove('flash'); void u.offsetWidth; u.classList.add('flash'); }
+    else { Sfx.deny(); showBack(undosToWinnable()); flashUndo(); }
   }, 30);
 }
 function toggleExtra() {
@@ -875,8 +902,8 @@ function toggleExtra() {
   if (animating || A.status(state) === 'won') return;
   const n = A.setSlots(state, want);
   if (!n) { Sfx.deny(); const b = $('bExtra'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
-  Store.data.extra = !Store.data.extra; Store.save();
-  history.push(state); state = n; hint = -1; showBack(0); Sfx.land(); syncVisual(); updateHud(); showEnd();
+  Store.data.extra = !Store.data.extra;
+  history.push([state, run]); run += 'x'; state = n; saveGame(); hint = -1; showBack(0); Sfx.land(); syncVisual(); updateHud(); showEnd();
 }
 
 cv.addEventListener('pointerdown', e => {
@@ -934,7 +961,9 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };
 
 if (!LEVELS.length) { document.body.innerHTML = '<div style="padding:40px;text-align:center">No levels found</div>'; return; }
-loadLevel(levelIdx);
+const left = Store.data.game, leftIdx = left ? LEVELS.findIndex(l => l.id === left.id) : -1;
+loadLevel(leftIdx < 0 ? levelIdx : leftIdx);
+if (leftIdx >= 0) resume(left);
 })();
 // Offline cache: only on the hosted site (not when opened as a local file or inside a sandboxed preview).
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

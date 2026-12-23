@@ -16,7 +16,7 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 | `index.html` | Built game (do not hand-edit) |
 | `engine.js` | Rules, solver and level generator |
 | `levels.js` | The 124 pixel-art levels (pack 2 carries pre-baked, hardness-ranked stacks) |
-| `tools/hardgen.js`, `tools/greedy.js` | Picks pack-2 layouts by random-play failure rate and whether greedy / lookahead players win |
+| `tools/hardgen.js`, `tools/greedy.js` | Finds the hardest pack-2 layout for a picture, by random-play failure rate and whether greedy / lookahead players win |
 | `tools/photo2level.py` | Turns a photo, an image or a zip of pixel art into levels ([how to](docs/level-generation-guide.md#shortcut-start-from-a-photo-or-image)); tests in `tools/photo2level.test.py` |
 | `tools/art/` | Python sources for the pack-2 pictures (drawn at 1x, usually scaled 2x) |
 | `engine.test.js` | Engine tests (`node engine.test.js`) |
