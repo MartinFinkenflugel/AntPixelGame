@@ -1,7 +1,7 @@
 // Plays the built index.html in headless Chrome. Run: node page.test.js   (build first; needs playwright or playwright-core)
 // Nothing goes over the network: the live address and GoatCounter are both answered from here.
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path');
+const assert = require('assert'), fs = require('fs'), path = require('path'), http = require('http');
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('playwright-core'); }
 const HTML = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const LIVE = 'https://martinfinkenflugel.github.io/AntPixelGame/';
@@ -12,7 +12,7 @@ let browser, passed = 0;
 // Opens the game with a save. `counts` collects what the page sends to GoatCounter, which takes `limit` per second.
 async function open(opts) {
   const o = Object.assign({ url: LIVE, save: {}, queue: [], stats: {}, human: false, limit: 4 }, opts), counts = { taken: [], refused: 0, limit: o.limit };
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   await ctx.addInitScript(o => {
     if (o.human) Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
     if (sessionStorage.getItem('seeded')) return;   // a reload keeps what the game saved
@@ -37,6 +37,15 @@ async function open(opts) {
     window.pause = ms => new Promise(r => setTimeout(r, ms));
     window.play = async i => { __ant.tap(i); while (__ant.animating) await pause(5); };
     window.solve = async () => { while (__ant.A.status(__ant.state) === 'play') await play(__ant.A.hint(__ant.state)); };
+    window.go = id => __ant.loadLevel(LEVELS.findIndex(l => l.id === id));
+    window.randomTaps = (id, slots, stop) => {   // taps that lead to a position where stop(state) is true, worked out without playing them
+      const A = __ant.A, rnd = AntEngine.rng(1), lv = LEVELS.find(l => l.id === id);
+      for (;;) for (let s = A.newGame(lv, slots), taps = []; ;) {
+        if (stop(s)) return taps;
+        const m = AntEngine.legalMoves(s); if (!m.length) break;
+        taps.push(m[Math.floor(rnd() * m.length)]); s = A.tap(s, taps[taps.length - 1]).state;
+      }
+    };
     window.shown = id => !document.getElementById(id).classList.contains('hidden');
     window.saved = () => JSON.parse(localStorage.getItem('antpixels.v1'));
     window.extra = () => ({ slots: __ant.view.slots.length, on: document.getElementById('bExtra').classList.contains('on'), saved: saved().extra });
@@ -221,6 +230,120 @@ const tests = [
     assert.deepStrictEqual(await got(), one('ladybug'));
     await p.evaluate(async () => { await solve(); press('wReplay'); }); await tap(); await go('ladybug');   // solved before
     assert.deepStrictEqual(await got(), one('ladybug'));
+  }],
+  ['Extra slot gives a slot at once while ants walk, and they walk on', { save: {} }, async p => {
+    const r = await p.evaluate(async () => {
+      go('watermelon'); __ant.tap(__ant.A.hint(__ant.state)); await pause(400);
+      const ants = __ant.ants.slice(), look = () => JSON.stringify([ants.every(a => __ant.ants.includes(a)), __ant.slots.filter(Boolean)]), before = look(); press('bExtra');
+      const on = { extra: extra(), screen: __ant.slots.length, ants: ants.length, same: look() === before, animating: __ant.animating };
+      __ant.tap(__ant.A.hint(__ant.state)); press('bExtra');   // off again: the ants finish at once
+      const off = { extra: extra(), screen: __ant.slots.length, ants: __ant.ants.length, animating: __ant.animating, moves: __ant.state.moves };
+      press('bUndo'); press('bUndo'); press('bUndo'); return { on, off, undone: [extra().slots, __ant.state.moves] };
+    });
+    assert.deepStrictEqual(r, {
+      on: { extra: { slots: 6, on: true, saved: true }, screen: 6, ants: 30, same: true, animating: true },
+      off: { extra: { slots: 5, on: false, saved: false }, screen: 5, ants: 0, animating: false, moves: 2 }, undone: [5, 1] });
+  }],
+  ['a puzzle with Extra slot pressed in the middle of the ants, again and again, ends as usual', { save: { dbg: { walk: 3000, gap: 1, chomp: 10 } } }, async p => {
+    const r = await p.evaluate(async () => {
+      const A = __ant.A; let on = 0; go('cupcake');
+      while (A.status(__ant.state) === 'play') {
+        __ant.tap(A.hint(__ant.state)); if (A.status(__ant.state) !== 'play') break;
+        if (!extra().on && __ant.animating) { press('bExtra'); on++; __ant.tap(A.hint(__ant.state)); }
+        while (__ant.animating) await pause(5);
+        if (extra().on && A.status(__ant.state) === 'play') press('bExtra');
+      }
+      while (__ant.animating) await pause(5);
+      const left = __ant.view.cells.filter(Boolean).length; await pause(500); return { often: on > 3, left, win: shown('ovWin') };
+    });
+    assert.deepStrictEqual(r, { often: true, left: 0, win: true });
+  }],
+  ['the stuck popup offers the extra slot, unless it is in use already', { save: { dbg: FAST } }, async p => {
+    const r = await p.evaluate(async () => {
+      const lose = async slots => {
+        const taps = randomTaps('stroopwafel', slots, s => __ant.A.status(s) === 'stuck'); go('stroopwafel');
+        for (const i of taps) await play(i);
+        await pause(600); return [shown('ovStuck'), document.getElementById('sExtra').offsetWidth > 0];
+      };
+      const five = await lose(5); press('sExtra'); const pressed = [shown('ovStuck'), extra(), __ant.A.status(__ant.state)];
+      return { five, pressed, six: await lose(6) };
+    });
+    assert.deepStrictEqual(r, { five: [true, true], pressed: [false, { slots: 6, on: true, saved: true }, 'play'], six: [true, false] });
+  }],
+  ['a slow hint does not hold up the game', { save: { dbg: FAST } }, async p => {
+    const r = await p.evaluate(async () => {
+      const busy = () => document.getElementById('bHint').classList.contains('busy'), glow = () => __ant.hint;
+      go('pizza');
+      const t0 = performance.now(); const want = __ant.A.hint(__ant.state), alone = performance.now() - t0;
+      let gap = 0, last = performance.now(); const timer = setInterval(() => { const t = performance.now(); gap = Math.max(gap, t - last); last = t; }, 5);
+      await pause(50); gap = 0; press('bHint'); const began = busy(); while (busy()) await pause(5); await pause(20); clearInterval(timer);
+      const got = glow();
+      press('bHint'); __ant.tap(0); const dropped = !busy(); await pause(alone * 2);   // an answer for the old position never shows
+      return { began, right: got === want, dropped, late: glow(), smooth: gap < alone / 3, gap, alone };
+    });
+    assert.deepStrictEqual([r.began, r.right, r.dropped, r.late, r.smooth], [true, true, true, -1, true], JSON.stringify(r));
+  }],
+  ['Hint in a lost position shows how many undos lead back, also without workers', { save: { dbg: FAST } }, async p => {
+    const lost = async noWorker => {
+      if (noWorker) window.Worker = function () { throw new Error('no workers here'); };
+      const lostAt = s => __ant.A.status(s) === 'play' && AntEngine.solve(s).solvable === false; let n = 0;
+      const taps = randomTaps('teapot', 5, s => { n = s.moves && lostAt(s) ? n + 1 : 0; return n === 2; });   // two taps past the last chance
+      go('teapot'); for (const i of taps) await play(i);
+      const bUndo = document.getElementById('bUndo'), bHint = document.getElementById('bHint');
+      press('bHint'); const began = bHint.classList.contains('busy'); while (bHint.classList.contains('busy')) await pause(5);
+      const undos = +bUndo.dataset.back; for (let i = 0; i < undos; i++) press('bUndo');
+      return { began, undos, winnable: __ant.A.hint(__ant.state) >= 0, badge: bUndo.dataset.back || '' };
+    };
+    for (const noWorker of [false, true]) assert.deepStrictEqual(await p.evaluate(lost, noWorker), { began: true, undos: 2, winnable: true, badge: '' }, 'noWorker ' + noWorker);
+  }],
+  ['a damaged save costs only the damaged part', { save: { dbg: FAST } }, async p => {
+    const start = async (game, stats) => {
+      await p.evaluate(([g, s]) => { localStorage.setItem('antpixels.v1', g); localStorage.setItem('antpixels.stats', s); Storage.prototype.setItem = () => {}; }, [game, stats]);
+      await p.again();
+      return p.evaluate(() => { __ant.tap(0); return [__ant.state.moves, Object.keys(saved().done), __ant.view.slots.length]; });
+    };
+    const bad = [null, 7, 'x', [], {}, true];
+    for (const all of ['', '{"done":{"app', 'null', '7', '"text"', '[]']) assert.deepStrictEqual(await start(all, all), [1, [], 5], all);
+    for (const b of bad) {
+      const game = { done: { apple: true }, mute: b, fast: b, last: b, group: b, game: b, dbg: b };
+      assert.deepStrictEqual(await start(JSON.stringify(game), JSON.stringify({ counted: b, queue: b, session: b, open: b })), [1, ['apple'], 5], JSON.stringify(b));
+      assert.deepStrictEqual(await start(JSON.stringify({ done: b, last: -1e9, game: { id: 'apple', stacks: b, run: b }, dbg: { walk: b } }), JSON.stringify({ queue: [b], session: { ms: b, last: b } })), [1, [], 5], JSON.stringify(b));
+    }
+  }],
+  ['only the left mouse button plays a tile, and a finger does too', { save: { dbg: FAST } }, async p => {
+    const at = await p.evaluate(() => { const L = __ant.L(), r = document.getElementById('cv').getBoundingClientRect(); return [r.left + L.kx + L.colW / 2, r.top + L.ky + L.tile / 2]; });
+    const moves = () => p.evaluate(() => __ant.state.moves), out = [];
+    for (const button of ['right', 'middle', 'left']) { await p.mouse.click(...at, { button }); out.push(await moves()); }
+    await p.touchscreen.tap(...at); out.push(await moves());
+    assert.deepStrictEqual(out, [0, 0, 1, 2]);
+  }],
+  ['a shared link has a title, a description and a picture', {}, async p => {
+    const m = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('meta[property], meta[name]')].map(e => [e.getAttribute('property') || e.name, e.content])));
+    assert.ok(m['og:title'] && m['og:description'] && m.description && m['og:image:alt']);
+    assert.deepStrictEqual([m['og:url'], m['twitter:card']], [LIVE, 'summary_large_image']);
+    assert.ok(m['og:image'].startsWith(LIVE));   // a full address: apps do not accept a relative one
+    const png = fs.readFileSync(path.join(__dirname, m['og:image'].slice(LIVE.length)));
+    assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [+m['og:image:width'], +m['og:image:height']]);
+    assert.ok(png.length < 300e3);   // some apps skip bigger pictures
+  }],
+  ['the offline copy clears its own old caches, leaves those of other sites, and works offline', {}, async () => {
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+    const server = http.createServer((q, r) => {
+      const f = path.join(__dirname, q.url === '/' ? 'index.html' : path.basename(q.url));
+      if (!types[path.extname(f)] || !fs.existsSync(f)) return r.writeHead(404).end();
+      r.writeHead(200, { 'content-type': types[path.extname(f)] }).end(fs.readFileSync(f));
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const ctx = await browser.newContext(), page = await ctx.newPage(), url = 'http://127.0.0.1:' + server.address().port + '/';
+    try {
+      await page.goto(url + 'manifest.webmanifest');   // same address, but the game has not started yet
+      await page.evaluate(async () => { for (const n of ['antpixels-v0', 'another-site-v1']) await caches.open(n); });
+      await page.goto(url);
+      await page.waitForFunction(() => navigator.serviceWorker.controller);
+      assert.deepStrictEqual(await page.evaluate(() => caches.keys()), ['another-site-v1', 'antpixels-v1']);
+      server.closeAllConnections(); await new Promise(r => server.close(r));
+      await page.reload(); assert.strictEqual(await page.evaluate(() => __ant.state.moves), 0);
+    } finally { await ctx.close(); server.close(); }
   }],
   ['the live site counts a win once', { human: true, save: { dbg: FAST } }, async (p, counts) => {
     await p.evaluate(async () => { await solve(); await pause(3500); });

@@ -24,6 +24,7 @@ An ad-free "ants eat the picture" colour-sort puzzle. One self-contained HTML fi
 | `.github/workflows/check.yml` | Runs all tests on every pull request, and `python3 src/build.py --check`: is `index.html` exactly what the sources build? |
 | `sw.js`, `manifest.webmanifest`, `*.png` | Offline cache (network first, cached copy when offline), Home Screen manifest and icons |
 | `tools/make-icons.js` | Draws the app icons |
+| `share.png`, `tools/make-share.js` | The picture chat apps show for a link to the game, and the tool that makes it from the built page |
 | `src/shell.html` | UI, rendering, audio, storage |
 | `tools/show-opener.js` | Checks that no level starts blind; `--write` swaps tiles so a big opening tile is in sight |
 | `src/bake.js`, `src/build.py` | Build: bakes verified stacks and inlines everything into `index.html` |

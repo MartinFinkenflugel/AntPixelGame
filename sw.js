@@ -1,7 +1,7 @@
 // Offline cache for Ant Pixels.
 // Network first: when online you always get the newest deploy (and the cache is refreshed);
 // when offline, or the network is too slow, the cached copy is used.
-const CACHE = 'antpixels-v1';
+const PREFIX = 'antpixels-', CACHE = PREFIX + 'v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const TIMEOUT_MS = 4000;
 const ROOT = new URL('./', location.href).href;
@@ -11,7 +11,8 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  // Other sites on this address share the same caches, so clear only the old ones of this game.
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {
