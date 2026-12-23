@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Content Security Policy: the browser refuses scripts, pictures and connections from anywhere but this site, and lets the
+  page talk only to the counter (see Stats). 'unsafe-inline' is needed because the whole game is in this one file; hashes
+  would do without it, but every change to the game would then clash with every other one on the hash line.
+  child-src says the same as worker-src for Safari before 15.5, which does not know that one. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://antpixelgame.goatcounter.com; manifest-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#f4ead8">
 <meta name="mobile-web-app-capable" content="yes">
@@ -25,7 +30,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Ants carrying away the blocks of a pixel-art picture, next to tiles with colours and numbers">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="A touch-friendly colour-sorting puzzle game where cute ants eat a pixel-art picture block by block. Tap coloured number tiles from the stacks into five slots, and each tile sends that many ants to carry away reachable blocks of its colour. Twenty levels of fruit, animals and Dutch things, with undo, hint and an extra slot, all free.">
+<meta name="claude:search" content="A touch-friendly colour-sorting puzzle game where cute ants eat a pixel-art picture block by block. Tap coloured number tiles from the stacks into five slots, and each tile sends that many ants to carry away reachable blocks of its colour. More than a hundred levels of food, animals, horses, pirates and Dutch things, with undo, hint and an extra slot, all free.">
 <style>
   :root { --bg:#f4ead8; --ink:#3b2a20; --btn:#fffaf0; --btnEdge:#d9c6a5; --accent:#ff8a3d; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -59,7 +64,8 @@
   #lvlTxt { display:flex; flex-direction:column; font-size:13px; line-height:1.2; min-width:0; }
   #lvlNum { font-size:15px; }
   #lvlName { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:30vw; }
-  #lvl .chk { font-size:18px; color:#2e9e4f; visibility:hidden; }
+  #lvlBox { position:relative; flex:none; display:grid; }
+  #lvl .chk { position:absolute; right:-4px; top:-4px; width:17px; height:17px; border-radius:50%; background:#2e9e4f; color:#fff; font-size:11px; font-weight:800; line-height:17px; text-align:center; visibility:hidden; }
   #lvl.done .chk { visibility:visible; }
   .ov { position:fixed; inset:0; background:rgba(59,42,32,.45); display:grid; place-items:center; z-index:10;
     animation:fade .2s; padding:20px; }
@@ -97,14 +103,25 @@
   .info { max-width:340px; font-size:13px; line-height:1.4; text-align:left; }
   .info p { margin:0; align-self:stretch; }
   .info a { color:inherit; }
+  .ib.txt { width:auto; height:48px; padding:0 18px; font:inherit; font-size:16px; font-weight:700; flex:none; }
+  .info .row { align-self:stretch; justify-content:space-between; }
+  .info .row .ib.txt { height:48px; border-radius:16px; }
+  .info .row .ib.txt svg { width:26px; height:26px; }
+  #kCopy { align-self:stretch; }
+  #kCode { align-self:stretch; flex:none; resize:none; padding:10px; border:2px solid var(--btnEdge); border-radius:14px; background:var(--btn); color:inherit; font:16px/1.3 ui-monospace,monospace; user-select:text; -webkit-user-select:text; }   /* below 16px iOS zooms in */
+  #lWarn { width:min(316px, 100%); padding:8px 12px; border:0; border-radius:14px; background:#ffe2c7; color:inherit; font:inherit; font-size:13px; line-height:1.35; text-align:left; cursor:pointer; touch-action:manipulation; }
+  #lWarn b { text-decoration:underline; }
   #toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 70px); transform:translate(-50%,-20px); opacity:0;
     background:var(--ink); color:#fff; padding:10px 16px; border-radius:14px; font-size:15px; z-index:20; pointer-events:none;
     transition:opacity .2s, transform .2s; max-width:90vw; text-align:center; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
   #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  @media (max-width:430px) { #lvlName { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; font-size:12px; line-height:1.1; } }   /* narrow phone: long names take two lines */
+  @media (max-width:374px) { header { gap:6px; padding:8px; } header > div { gap:6px !important; } }
+  @media (max-width:359px) { header .ib { width:40px; height:40px; } }
   @media (min-width:560px) { #lvGrid { width:476px; } .lvSec { grid-template-columns:repeat(6, minmax(0, 68px)); } }
   @media (min-width:800px) { #lvGrid { width:636px; } .lvSec { grid-template-columns:repeat(8, minmax(0, 68px)); } }
   @media (min-width:700px) and (min-height:600px) { #lvl { gap:8px; } #lvlPic { width:46px; height:46px; } #lvlTxt { font-size:16px; } #lvlNum { font-size:19px; } .info { max-width:460px; font-size:15px; } }
-  @media (max-height:480px) { #stuckPic { width:100px; height:100px; } }
+  @media (max-height:480px) { #stuckPic { width:100px; height:100px; } #lWarn { display:none; } }   /* a phone on its side has no room for it */
   [hidden] { display:none !important; }
   .shake { animation:shake .3s; }
   @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
@@ -117,7 +134,7 @@
     <button class="ib" id="bLevels" aria-label="Levels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
     <button class="ib" id="bShare" aria-label="Share with friends"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
     </div>
-    <div id="lvl"><canvas class="pic" id="lvlPic"></canvas><span id="lvlTxt"><b id="lvlNum"></b><span id="lvlName"></span></span><span class="chk">✓</span></div>
+    <div id="lvl"><span id="lvlBox"><canvas class="pic" id="lvlPic"></canvas><span class="chk">✓</span></span><span id="lvlTxt"><b id="lvlNum"></b><span id="lvlName"></span></span></div>
     <div style="display:flex;gap:10px">
       <button class="ib" id="bDbg" aria-label="Debug: ant timing"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
       <button class="ib" id="bSpeed" aria-label="Fast ants"><svg viewBox="0 0 24 24"><path d="M3 6l8 6-8 6z"/><path d="M12 6l8 6-8 6z"/></svg></button>
@@ -170,10 +187,24 @@
     <button data-group="difficulty">Difficulty</button>
     <button data-group="theme">Theme</button>
   </div>
+  <button id="lWarn" hidden>This browser can clear your solved puzzles if you don't play for 7 days. <b>Keep them safe</b></button>
   <div id="lvGrid"></div>
   <div class="row">
+    <button class="ib" id="lKeep" aria-label="Keep your progress"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
     <button class="ib" id="lInfo" aria-label="About and license"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg></button>
     <button class="ib" id="lClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</div></div>
+
+<div class="ov hidden" id="ovKeep"><div class="card info">
+  <div style="font-weight:800">Keep your progress</div>
+  <p id="kWarn" hidden>This browser can clear your solved puzzles if you don't play for 7 days. The game on your Home Screen keeps them. Copy the code here first, add the game to your Home Screen, and load the code there.</p>
+  <p>The code holds the puzzles you solved. Keep it somewhere safe, or use it to carry on playing on another device.</p>
+  <button class="ib txt go" id="kCopy">Copy my code</button>
+  <textarea id="kCode" rows="3" placeholder="Paste a code here" aria-label="Paste a code here" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <div class="row">
+    <button class="ib txt" id="kLoad">Load this code</button>
+    <button class="ib txt" id="kClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div></div>
 
@@ -185,7 +216,7 @@
   <p id="iStats" style="font-weight:700;display:none"></p>
   <p>No ads, no accounts, no cookies. The game sends anonymous counts to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data. It counts new players, visits, roughly how long a session lasts, and how often each puzzle is played, solved, left unfinished, failed, undone, restarted or played again.</p>
   <p>Provided "as is", without warranty of any kind.</p>
-  <p id="iVersion" style="opacity:.7">Version: __VERSION__</p>
+  <p id="iVersion" style="opacity:.7"></p>
   <button class="ib go" id="iClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
 </div></div>
 
@@ -212,7 +243,7 @@ function takeSaved(data, saved) {
 }
 const Store = {
   key: 'antpixels.v1',
-  data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty', game: null },   // game = the puzzle in progress, see saveGame()
+  data: { done: {}, mute: false, fast: false, extra: false, last: 0, group: 'difficulty', game: null, kept: false },   // game = the puzzle in progress, see saveGame(); kept = has seen how to keep progress, see showKeep()
   load() { try { takeSaved(this.data, JSON.parse(localStorage.getItem(this.key))); } catch (e) {} },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} }
 };
@@ -224,7 +255,7 @@ Store.load();
 // elsewhere, a local file, a preview or an automated browser. Offline counts wait in a small queue and
 // go out on the next online start.
 const Stats = {
-  code: 'antpixelgame',             // GoatCounter site code: https://antpixelgame.goatcounter.com
+  code: 'antpixelgame',             // GoatCounter site code: https://antpixelgame.goatcounter.com (also in the Content Security Policy)
   host: 'martinfinkenflugel.github.io',   // the live site; change this when the game moves
   gap: 500,                         // ms between counts: GoatCounter refuses more than 4 per second
   key: 'antpixels.stats',
@@ -410,7 +441,6 @@ function buzz(p) { if (!Store.data.mute && navigator.vibrate) try { navigator.vi
 // ================= colour helpers =================
 function rgb(hex) { hex = hex.replace('#', ''); if (hex.length === 3) hex = hex.replace(/./g, '$&$&'); const n = parseInt(hex, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function mix(hex, to, k) { const a = rgb(hex), b = to === 'w' ? [255, 255, 255] : [0, 0, 0]; return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',') + ')'; }
-function lum(hex) { const [r, g, b] = rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
 
 // ================= render =================
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
@@ -431,8 +461,8 @@ function drawCube(c, x, y, s, hex) {           // chunky shaded block
   c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(x + b * 1.4, y + b * 1.4, Math.max(1, b * 0.9), Math.max(1, b * 0.9));
 }
 
-function buildSprites() {
-  sprites = {};
+function buildSprites() {   // on every new level, size or slot count, so the board is painted again too
+  sprites = {}; painted = null;
   const pal = level.palette, px = Math.max(2, Math.round(L.cell * dpr));
   for (const k in pal) {
     const o = document.createElement('canvas'); o.width = o.height = px;
@@ -560,8 +590,8 @@ function drawAnt(c, x, y, ang, s, ph, carry) {       // cute top-down ant facing
 // ================= game state =================
 let levelIdx = Math.max(0, Math.min(Store.data.last | 0, LEVELS.length - 1));
 let level, state, view, run = '', history = [];   // history = [state, run] before every step, newest last
-let vcells = [], vslots = [], ants = [], crumbs = [], flies = [], confetti = [], queue = [];
-let hint = -1, deny = 0, overlayAt = 0, animating = false;
+let vcells = [], vslots = [], ants = [], crumbs = [], flies = [], confetti = [];
+let hint = -1, hintAt = 0, deny = 0, animating = false;
 const DBG0 = { walk: 160, gap: 140, chomp: 260 };   // ant px/s, ms between ants leaving a slot, ms per chomp
 const Dbg = Object.assign({}, DBG0); takeSaved(Dbg, Store.data.dbg);
 const allPlayed = () => !!view && view.stacks.every(st => !st.length);   // auto fast-forward once every tile is out
@@ -588,7 +618,7 @@ function loadLevel(i) {
   levelIdx = (i + LEVELS.length) % LEVELS.length; level = LEVELS[levelIdx];
   Stats.left(level, !!state && A.status(state) === 'won');   // won: also while the last ants are still walking
   Store.data.last = levelIdx;
-  state = A.newGame(level, nSlots()); run = String(nSlots()); saveGame(); history = []; queue = []; dropHint(); confetti = []; showBack(0);
+  state = A.newGame(level, nSlots()); run = String(nSlots()); saveGame(); history = []; dropHint(); confetti = []; showBack(0);
   L = {}; syncVisual(); layout(); updateHud(); hideOverlays(); Stats.newAttempt();
 }
 
@@ -746,13 +776,15 @@ function showEnd() {
 }
 
 // ================= main loop =================
+// Frames are drawn only while something moves. The hint arrow bobs this long and then stands still, to save the battery.
+const HINT_MS = 5000;
 let raf = 0, last = 0;
 function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 function frame(now) {
   raf = 0;
   const dt = Math.min(50, now - last) * speed(); last = now;
   update(now, dt); draw(now);
-  if (ants.length || crumbs.length || flies.length || confetti.length || hint >= 0 || now - deny < 400 || animating) raf = requestAnimationFrame(frame);
+  if (ants.length || crumbs.length || flies.length || confetti.length || (hint >= 0 && now - hintAt < HINT_MS) || now - deny < 400 || animating) raf = requestAnimationFrame(frame);
 }
 
 function update(now, dt) {
@@ -790,18 +822,43 @@ function update(now, dt) {
   if (animating && !flies.length && ants.every(a => a.phase >= 3)) finishTurn();
 }
 
+// The plate and the blocks that stand still are kept as one picture, because drawing hundreds of blocks is most of the
+// work of a frame. When a block goes, only its own spot is painted again.
+const board = document.createElement('canvas'), bctx = board.getContext('2d');
+let painted = null;   // the colour now in each cell of that picture; null = paint everything
+function drawBoard(c, eaters) {
+  const x0 = Math.floor((L.bx - 10) * dpr), y0 = Math.floor((L.by - 10) * dpr), cs = L.cell, now = vcells.slice();
+  for (const a of eaters) now[a.cellIdx] = null;
+  const paint = (x, y, w, h) => {   // all of the picture inside this rectangle, in whole screen pixels so no seams are left
+    bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.save(); bctx.beginPath(); bctx.rect(x, y, w, h); bctx.clip(); bctx.clearRect(x, y, w, h);
+    bctx.setTransform(dpr, 0, 0, dpr, -x0, -y0);
+    bctx.fillStyle = '#e9dcc3'; rr(bctx, L.bx - 10, L.by - 10, L.bw + 20, L.bh + 20, 18); bctx.fill();
+    bctx.fillStyle = '#efe4cf'; rr(bctx, L.bx - 6, L.by - 6, L.bw + 12, L.bh + 12, 14); bctx.fill();
+    const col = px => (px / dpr - L.bx) / cs, row = py => (py / dpr - L.by) / cs;
+    for (let r = Math.max(0, Math.floor(row(y + y0))); r < Math.min(view.h, row(y + y0 + h)); r++)
+      for (let k = Math.max(0, Math.floor(col(x + x0))); k < Math.min(view.w, col(x + x0 + w)); k++) {
+        const s = sprites[now[r * view.w + k]]; if (s) bctx.drawImage(s, L.bx + k * cs, L.by + r * cs, cs, cs);
+      }
+    bctx.restore();
+  };
+  if (!painted) { board.width = Math.ceil((L.bw + 20) * dpr) + 1; board.height = Math.ceil((L.bh + 20) * dpr) + 1; }
+  const changed = painted ? now.map((k, i) => i).filter(i => now[i] !== painted[i]) : [];
+  if (!painted || changed.length > 50) paint(0, 0, board.width, board.height);   // new, or a jump such as Undo
+  else changed.forEach(i => {
+    const x = (L.bx + (i % view.w) * cs) * dpr - x0, y = (L.by + ((i / view.w) | 0) * cs) * dpr - y0, l = Math.floor(x), t = Math.floor(y);
+    paint(l, t, Math.ceil(x + cs * dpr) - l, Math.ceil(y + cs * dpr) - t);
+  });
+  painted = now;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(board, x0, y0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
 function draw(now) {
   const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-  // board plate
-  c.fillStyle = '#e9dcc3'; rr(c, L.bx - 10, L.by - 10, L.bw + 20, L.bh + 20, 18); c.fill();
-  c.fillStyle = '#efe4cf'; rr(c, L.bx - 6, L.by - 6, L.bw + 12, L.bh + 12, 14); c.fill();
-  const cs = L.cell;
-  for (let i = 0; i < vcells.length; i++) {
-    const k = vcells[i]; if (k == null) continue;
-    let x = L.bx + (i % view.w) * cs, y = L.by + ((i / view.w) | 0) * cs, s = cs;
-    const eater = ants.find(a => a.phase === 2 && a.cellIdx === i);
-    if (eater) { const q = 1 - eater.t / Dbg.chomp * 0.45; const o = (1 - q) * cs / 2; x += o + Math.sin(eater.t * 0.2) * 1; y += o; s = cs * q; }
-    if (sprites[k]) c.drawImage(sprites[k], x, y, s, s);
+  const cs = L.cell, eaters = ants.filter(a => a.phase === 2);
+  drawBoard(c, eaters);
+  for (const a of eaters) {   // a block being chomped shakes and shrinks
+    const q = 1 - a.t / Dbg.chomp * 0.45, o = (1 - q) * cs / 2;
+    if (sprites[a.c]) c.drawImage(sprites[a.c], L.bx + (a.cellIdx % view.w) * cs + o + Math.sin(a.t * 0.2) * 1, L.by + ((a.cellIdx / view.w) | 0) * cs + o, cs * q, cs * q);
   }
   // slots
   const dshake = now - deny < 300 ? Math.sin((now - deny) * 0.08) * 6 : 0;
@@ -823,7 +880,7 @@ function draw(now) {
     for (let k = more; k >= 1; k--) { c.fillStyle = 'rgba(120,90,60,' + (0.12 + 0.05 * k) + ')'; rr(c, x - s * 0.3, y + s * 0.62 + s * 0.3 + k * 5, s * 0.6, 5, 2.5); c.fill(); }
     if (st.length > 1) drawTile(c, x, y + s * 0.62, s * 0.62, st[st.length - 2], 0.75);
     if (hint === i) {
-      const b = Math.sin(now * 0.008) * 5;
+      const t = Math.min(1, (now - hintAt) / HINT_MS), b = Math.sin(t * HINT_MS * 0.008) * 5 * Math.min(1, (1 - t) * 5);
       c.save(); c.shadowColor = '#ffb100'; c.shadowBlur = 22; c.fillStyle = 'rgba(255,200,60,.5)'; rr(c, x - s / 2 - 6, y - s / 2 - 6, s + 12, s + 12, s * 0.28); c.fill(); c.restore();
       c.fillStyle = '#ff8a3d'; c.beginPath(); c.moveTo(x - 12, y - s / 2 - 22 + b); c.lineTo(x + 12, y - s / 2 - 22 + b); c.lineTo(x, y - s / 2 - 8 + b); c.closePath(); c.fill();
     }
@@ -865,13 +922,46 @@ function showWin() {
   kick();
   $('ovWin').classList.remove('hidden');
 }
+// The version is the moment this page went live: the time the web server gives with it, also in the offline copy.
+// Nothing about it is written into the page, so two changes made side by side do not clash over a version line.
+function version() {
+  const t = Date.parse(document.lastModified);   // without a time from the server, browsers fill in the present
+  return t && Math.abs(performance.timeOrigin - t) > 5000 ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'unknown';
+}
 function showInfo() {
-  drawPic($('infoPic'), level);
+  drawPic($('infoPic'), level); $('iVersion').textContent = 'Version: ' + version();
   $('ovInfo').classList.remove('hidden');
   Stats.totals().then(([players, solved]) => {
     $('iStats').textContent = players + ' players · ' + solved + ' puzzles solved';
     $('iStats').style.display = '';
   }).catch(() => {});
+}
+// ---- keeping progress: a code with the solved puzzles, to copy and to load again, here or on another device ----
+// Safari, and any browser on an iPhone or iPad, clears what a site saved after 7 days of use without a visit to that
+// site. The game on the Home Screen is spared, but it starts empty: the code carries the progress over.
+const FORGETS = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+const solvedIds = () => LEVELS.map(l => l.id).filter(id => Store.data.done[id]);
+const progressCode = () => 'AntPixels1:' + solvedIds().join(',');
+function loadCode(text) {   // adds the solved puzzles in the code to those here; returns how many are new, or -1 if it is no code
+  const m = /antpixels1:([a-z0-9,\s]*)/i.exec(text); if (!m) return -1;
+  const ids = m[1].toLowerCase().split(/[,\s]+/), fresh = LEVELS.filter(l => ids.includes(l.id) && !Store.data.done[l.id]);
+  fresh.forEach(l => { Store.data.done[l.id] = true; }); Store.save();
+  return fresh.length;
+}
+function showKeep() {
+  Store.data.kept = true; Store.save(); $('lWarn').hidden = true;
+  $('kWarn').hidden = !FORGETS; $('kCode').value = ''; $('ovKeep').classList.remove('hidden');
+}
+async function copyCode() {
+  if (!solvedIds().length) { toast('Solve a puzzle first'); return; }
+  try { await navigator.clipboard.writeText(progressCode()); toast('Code copied ✓'); }
+  catch (e) { $('kCode').value = progressCode(); $('kCode').select(); toast('Copy the code from the box', 4000); }
+}
+function pasteCode() {
+  const n = loadCode($('kCode').value);
+  if (n < 0) { Sfx.deny(); toast('This is not a progress code'); return; }
+  $('kCode').value = ''; Sfx.pick(); updateHud(); showLevels();
+  toast(n ? n + (n === 1 ? ' puzzle' : ' puzzles') + ' added ✓' : 'No new puzzles in this code');
 }
 // Level picker groups. Difficulty bands use the baked score (see docs/level-generation-guide.md):
 // up to 100 = how often random play fails, +100 for each simple strategy that also loses.
@@ -893,6 +983,7 @@ function nextLevel() {   // the next level in the order the picker shows
 }
 function showLevels() {
   const g = $('lvGrid'); g.innerHTML = '';
+  $('lWarn').hidden = !FORGETS || Store.data.kept || !solvedIds().length;
   let cur = null;
   document.querySelectorAll('#lvTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === Store.data.group));
   levelGroups().forEach(({ label, pic, items }) => {
@@ -918,7 +1009,7 @@ function showLevels() {
 function undo() {
   if (!history.length) return;
   Sfx.undo(); buzz(10); Stats.undid(level);
-  [state, run] = history.pop(); queue = []; dropHint(); animating = false;
+  [state, run] = history.pop(); dropHint(); animating = false;
   showBack(Math.max(0, back - 1));
   hideOverlays(); syncVisual();
   Store.data.extra = view.slots.length > 5; saveGame();   // the step taken back may be a press on Extra slot
@@ -967,7 +1058,7 @@ function askHint() {
   $('bHint').classList.add('busy');
   hintJob = startHint([state, ...history.map(h => h[0]).reverse()], ([h, undos]) => {
     dropHint();
-    if (h >= 0) { hint = h; Sfx.hint(); kick(); }
+    if (h >= 0) { hint = h; hintAt = performance.now(); Sfx.hint(); kick(); }
     else { Sfx.deny(); showBack(undos); flashUndo(); }
   });
 }
@@ -996,7 +1087,9 @@ cv.addEventListener('pointerdown', e => {
 });
 ['pointerdown', 'pointerup', 'click'].forEach(t => document.addEventListener(t, () => Sfx.unlock(), { capture: true }));   // iOS only allows sound once the finger lifts
 document.addEventListener('gesturestart', e => e.preventDefault());   // iOS ignores user-scalable=no: block pinch zoom
-$('bLevels').onclick = showLevels; $('lInfo').onclick = showInfo; $('iClose').onclick = () => $('ovInfo').classList.add('hidden'); $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
+$('bLevels').onclick = showLevels; $('lInfo').onclick = showInfo; $('lKeep').onclick = showKeep; $('lWarn').onclick = showKeep;
+$('kCopy').onclick = copyCode; $('kLoad').onclick = pasteCode; $('kClose').onclick = () => $('ovKeep').classList.add('hidden');
+$('iClose').onclick = () => $('ovInfo').classList.add('hidden'); $('lClose').onclick = () => $('ovLevels').classList.add('hidden');
 $('ovLevels').addEventListener('click', e => { if (e.target.id === 'ovLevels') $('ovLevels').classList.add('hidden'); });
 document.querySelectorAll('#lvTabs button').forEach(b => { b.onclick = () => { Store.data.group = b.dataset.group; Store.save(); Sfx.pick(); showLevels(); }; });
 $('bMute').onclick = () => { Store.data.mute = !Store.data.mute; Store.save(); updateHud(); Sfx.pick(); };
@@ -1034,7 +1127,7 @@ $('bShare').onclick = share;
 const relayout = () => { const r = cv.getBoundingClientRect(); if (level && (r.width !== W || r.height !== H || $('app').classList.contains('windowed') !== isWindowed())) layout(); };
 window.addEventListener('resize', relayout);
 if (window.ResizeObserver) new ResizeObserver(relayout).observe(cv);
-document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('contextmenu', e => { if (e.target !== $('kCode')) e.preventDefault(); });   // pasting needs the menu
 
 // test hook for automated checks
 window.__ant = { get state() { return state; }, get view() { return view; }, tap: i => doTap(i), loadLevel, get animating() { return animating; }, get hint() { return hint; }, get ants() { return ants; }, get slots() { return vslots; }, A, L: () => L };

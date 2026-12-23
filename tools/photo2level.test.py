@@ -77,6 +77,23 @@ class Photo2Level(unittest.TestCase):
             pairs = {(a, b) for r, q in zip(art, back) for a, b in zip(r, q)}
             self.assertEqual((len(back), len(back[0]), len(pairs)), (6, 8, 6))
 
+    def test_no_look_alike_colours(self):
+        self.assertAlmostEqual(p2l.difference((0, 0, 0), (255, 255, 255)), 100, 1)
+        self.assertAlmostEqual(p2l.difference((255, 159, 181), (255, 143, 171)), 3.6, 1)
+        shades = lambda n: [(255 - 9 * n, 159 - 9 * n, 181 - 9 * n), (90 + 9 * n, 150, 60 + 9 * n), (30 + 4 * n,) * 3]
+        for size in (40, 200):                  # pixel art, and a photo
+            im = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+            d, k = ImageDraw.Draw(im), size // 20
+            for y in range(1, 19):
+                for x in range(1, 19):
+                    d.rectangle((x * k, y * k, x * k + k - 1, y * k + k - 1), fill=shades(x // 3)[y // 7])
+            palette, _ = p2l.convert(im)
+            colours = [tuple(bytes.fromhex(h[1:])) for h in palette.values()]
+            self.assertGreater(len(colours), 2)
+            for i, a in enumerate(colours):
+                for b in colours[i + 1:]:
+                    self.assertGreaterEqual(p2l.difference(a, b), p2l.ALIKE, palette)
+
     def test_zip(self):
         _, im = self.sprite()
         png = io.BytesIO()

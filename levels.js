@@ -333,7 +333,7 @@ const LEVELS = [
   },
   {
     id: "cheese", name: "Dutch cheese", emoji: "🧀",
-    palette: {y: "#ffd84a", h: "#e0b02a", r: "#d8232a"},
+    palette: {y: "#ffd84a", h: "#cf9418", r: "#d8232a"},
     rows: [
       "...........rr.",
       ".........rryyr",
@@ -443,7 +443,7 @@ const LEVELS = [
   },
   {
     id: "sun", name: "Sun", emoji: "🌞", pack: 2,
-    palette: {o: "#ff8c1a", y: "#ffd400", l: "#fff07a", k: "#3a2a12", p: "#ff8fab"},
+    palette: {o: "#ff8c1a", y: "#ffc400", l: "#fff28a", k: "#3a2a12", p: "#ff8fab"},
     rows: [
       "..............oo..............",
       "..............oo..............",
@@ -687,7 +687,7 @@ const LEVELS = [
   },
   {
     id: "turtle", name: "Turtle", emoji: "🐢", pack: 2,
-    palette: {d: "#2e5a1e", g: "#5fb83a", y: "#c8e07a", l: "#8bd16b", k: "#222222"},
+    palette: {d: "#2e5a1e", g: "#3f9a35", y: "#e6ee9c", l: "#8bd16b", k: "#222222"},
     rows: [
       "..............llllll..............",
       "..............llllll..............",
@@ -839,7 +839,7 @@ const LEVELS = [
   },
   {
     id: "bunny", name: "Bunny", emoji: "🐰", pack: 2,
-    palette: {g: "#9aa3ad", w: "#ffffff", p: "#ff9fb5", k: "#222222", r: "#ff8fab"},
+    palette: {g: "#9aa3ad", w: "#ffffff", p: "#ff9fb5", k: "#222222", r: "#e8557f"},
     rows: [
       "....gggg..........gggg....",
       "....gggg..........gggg....",
@@ -987,7 +987,7 @@ const LEVELS = [
   },
   {
     id: "pineapple", name: "Pineapple", emoji: "🍍", pack: 2,
-    palette: {g: "#2e7d32", l: "#5fb83a", y: "#ffd400", o: "#e0a800"},
+    palette: {g: "#2e7d32", l: "#5fb83a", y: "#ffd400", o: "#d18f00"},
     rows: [
       "......gg....ll....gg......",
       "......gg....ll....gg......",
@@ -1025,7 +1025,7 @@ const LEVELS = [
   },
   {
     id: "snowman", name: "Snowman", emoji: "⛄", pack: 2,
-    palette: {w: "#ffffff", s: "#cfe0ee", k: "#222222", o: "#ff8c1a", r: "#e0262f", b: "#7a4a22"},
+    palette: {w: "#ffffff", s: "#b7cee3", k: "#222222", o: "#ff8c1a", r: "#e0262f", b: "#7a4a22"},
     rows: [
       "........kkkkkkkkkk........",
       "........kkkkkkkkkk........",
@@ -1173,7 +1173,7 @@ const LEVELS = [
   },
   {
     id: "crown", name: "Crown", emoji: "👑", pack: 2,
-    palette: {y: "#ffd400", o: "#e0a800", r: "#e0262f", b: "#1e88e5", g: "#43a047"},
+    palette: {y: "#ffd400", o: "#d18f00", r: "#e0262f", b: "#1e88e5", g: "#43a047"},
     rows: [
       "yy..........yy..yy..........yy",
       "yy..........yy..yy..........yy",
@@ -1401,7 +1401,7 @@ const LEVELS = [
   },
   {
     id: "panda", name: "Panda", emoji: "🐼", pack: 2,
-    palette: {k: "#222222", w: "#ffffff", p: "#ff9fb5", g: "#cfd3d8"},
+    palette: {k: "#222222", w: "#ffffff", p: "#ff9fb5", g: "#b4bbc4"},
     rows: [
       "....kkkkkk..........kkkkkk....",
       "....kkkkkk..........kkkkkk....",
@@ -1679,7 +1679,7 @@ const LEVELS = [
   },
   {
     id: "pig", name: "Pig", emoji: "🐷", pack: 2,
-    palette: {d: "#d0607e", p: "#ffb3c6", k: "#222222", n: "#ff8fab"},
+    palette: {d: "#b3446a", p: "#ffb3c6", k: "#222222", n: "#f77398"},
     rows: [
       "dddd..................dddd",
       "dddd..................dddd",
@@ -1817,7 +1817,7 @@ const LEVELS = [
   },
   {
     id: "lollipop", name: "Lollipop", emoji: "🍭", pack: 2,
-    palette: {p: "#ff4fa3", w: "#ffffff", y: "#ffd400", b: "#6fd3ff", s: "#d9d9d9"},
+    palette: {p: "#ff4fa3", w: "#ffffff", y: "#ffd400", b: "#6fd3ff", s: "#b9bec8"},
     rows: [
       "..........pppppppppppp..........",
       "..........pppppppppppp..........",
@@ -1897,7 +1897,7 @@ const LEVELS = [
   },
   {
     id: "whale", name: "Whale", emoji: "🐳", pack: 2,
-    palette: {b: "#2f7ad9", d: "#1d4f99", l: "#bfe3ff", k: "#222222", c: "#6fd3ff"},
+    palette: {b: "#2f7ad9", d: "#1d4f99", l: "#bfe3ff", k: "#222222", c: "#3fbdf2"},
     rows: [
       "..........kk..kk............................",
       "..........kk..kk............................",
@@ -2077,7 +2077,7 @@ const LEVELS = [
   },
   {
     id: "cookie", name: "Cookie", emoji: "🍪", pack: 2,
-    palette: {t: "#e6b06a", b: "#a8692a", k: "#4a2a12", l: "#f3cf94"},
+    palette: {t: "#dc9a50", b: "#a8692a", k: "#4a2a12", l: "#f3cf94"},
     rows: [
       "........bbbbbbbbbb........",
       "........bbbbbbbbbb........",
@@ -2111,7 +2111,7 @@ const LEVELS = [
   },
   {
     id: "icelolly", name: "Ice lolly", emoji: "🍡", pack: 2,
-    palette: {r: "#e0262f", o: "#ff8c1a", y: "#ffd400", w: "#ffffff", t: "#d9a066", k: "#2b2b2b"},
+    palette: {r: "#e0262f", o: "#ff8c1a", y: "#ffd400", w: "#ffffff", t: "#c8965f", k: "#2b2b2b"},
     rows: [
       "........kkkkkkkkkk........",
       "........kkkkkkkkkk........",
@@ -2447,7 +2447,7 @@ const LEVELS = [
   },
   {
     id: "pizza", name: "Pizza slice", emoji: "🍕", pack: 2,
-    palette: {c: "#d99a4e", y: "#ffd84a", r: "#d8232a", g: "#4caf3b", o: "#f0a020"},
+    palette: {c: "#b8742f", y: "#ffd84a", r: "#d8232a", g: "#4caf3b", o: "#f0a020"},
     rows: [
       "cccccccccccccccccccccccccccc",
       "cccccccccccccccccccccccccccc",
@@ -2755,7 +2755,7 @@ const LEVELS = [
   },
   {
     id: "ridingboot", name: "Riding boot", emoji: "👢", pack: 2,
-    palette: {b: "#7a3f1c", l: "#c57a3e", d: "#4a2410", y: "#ffd400", r: "#e0262f", k: "#222222"},
+    palette: {b: "#7a3f1c", l: "#c57a3e", d: "#3c1b0b", y: "#ffd400", r: "#e0262f", k: "#222222"},
     rows: [
       "............kkkkkkkkkkkkkk........",
       "............kkkkkkkkkkkkkk........",
@@ -2889,7 +2889,7 @@ const LEVELS = [
   },
   {
     id: "chessknight", name: "Chess knight", emoji: "♞", pack: 2,
-    palette: {t: "#efc98f", l: "#fff0d0", d: "#b9783a", g: "#3f9e3a", k: "#3a2a12"},
+    palette: {t: "#e6b571", l: "#fff0d0", d: "#b9783a", g: "#3f9e3a", k: "#3a2a12"},
     rows: [
       "..........kk....kk............",
       "..........kk....kk............",

@@ -44,23 +44,6 @@
  *
  * PUBLIC API  (AntEngine.*)
  * ----------------------------------------------------------------------------
- *  Playing (what the UI needs):
- *   createGame(level, opts?) -> game          opts: {slots:5, stacks?}
- *     game.state                current immutable state
- *     game.view()               plain snapshot for rendering, see view()
- *     game.status()             'playing' | 'won' | 'stuck'
- *     game.canTap(stackIdx)     bool
- *     game.tap(stackIdx)        -> events[] (or null if illegal). See EVENTS.
- *     game.undo()               -> bool  (unlimited)
- *     game.canUndo()            -> bool
- *     game.restart()            back to start (keeps extra-slot setting)
- *     game.hint(opts?)          -> stack index of the first move of the winning
- *                                  line that eats soonest, or -1 if no win is possible from here
- *                                  (suggest Undo). opts: {maxNodes}
- *     game.setExtraSlot(on)     -> bool (false if turning off would drop a
- *                                  slotted tile)
- *     game.extraSlot            bool
- *
  *  Pure functions (engine state is never mutated):
  *   parseLevel(level)            -> parsed level (w,h,cells,colors,hex,counts,...)
  *   createState(level, stacks?, {slots}) -> state
@@ -80,7 +63,8 @@
  *  Solver:
  *   solve(state, {maxNodes=200000}) -> {solvable:true|false|null, moves:[stackIdx],
  *                                       nodes, deadEnds}   (null = gave up)
- *   hint(state, opts)            -> stackIdx or -1 (winning line that eats soonest)
+ *   hint(state, {maxNodes})      -> stack index of the first move of the winning line that eats
+ *                                   soonest, or -1 if no win is possible from here (suggest Undo)
  *   randomPlayouts(state, {playouts=200, seed=1}) -> win rate 0..1
  *
  *   openerShown(state)           -> bool: one of the visible tiles (top two of each stack)
@@ -102,16 +86,14 @@
  *                estSeconds, attempts, candidates}
  *   buildLevel(level, opts)      -> level copy with .stacks and .meta, throws if
  *                                   no solvable in-budget layout is found
- *   buildLevels(levels, opts)    -> levels sorted easiest first (opts.seed is
- *                                   offset per level)
  *   rng(seed)                    -> deterministic () => [0,1)
  *
- * EVENTS (returned by tap / applyMove, in order, for animation)
+ * EVENTS (returned by applyMove, in order, for animation)
  * ----------------------------------------------------------------------------
  *   {type:'place', stack, slot, id, color, count}
  *   {type:'eat',   slot, id, color, r, c, ant}   // ant = 0..count-1
  *   {type:'leave', slot, id}
- *   then the UI checks game.status() for win / stuck.
+ *   then the UI checks status() for win / stuck.
  * ============================================================================
  */
 (function (root, factory) {
@@ -654,58 +636,6 @@
     return out;
   }
 
-  function buildLevels(levels, opts) {
-    opts = opts || {};
-    var base = opts.seed == null ? 1 : opts.seed;
-    return levels.map(function (lvl, i) {
-      var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; });
-      o.seed = base + i * 7919;
-      return buildLevel(lvl, o);
-    }).sort(function (a, b) { return a.meta.difficulty - b.meta.difficulty || a.meta.blocks - b.meta.blocks; });
-  }
-
-  // ----------------------------------------------------------------- game --
-  function createGame(level, opts) {
-    opts = opts || {};
-    var baseSlots = opts.slots || DEFAULT_SLOTS;
-    var initial = createState(level, opts.stacks, { slots: baseSlots });
-    var state = initial, history = [], extra = false;
-
-    function slotsWanted() { return baseSlots + (extra ? 1 : 0); }
-    function fit(s) { return s.slots.length === slotsWanted() ? s : (setSlotCount(s, slotsWanted()) || s); }
-
-    var game = {
-      get state() { return state; },
-      get extraSlot() { return extra; },
-      view: function () { return view(state); },
-      status: function () { return status(state); },
-      canTap: function (i) { return legalMoves(state).indexOf(i) >= 0; },
-      tap: function (i) {
-        if (!game.canTap(i)) return null;
-        var r = applyMove(state, i);
-        history.push(state); state = r.state;
-        return r.events;
-      },
-      canUndo: function () { return history.length > 0; },
-      undo: function () {
-        if (!history.length) return false;
-        state = fit(history.pop());
-        return true;
-      },
-      restart: function () { history = []; state = fit(initial); },
-      hint: function (o) { return hint(state, o); },
-      setExtraSlot: function (on) {
-        on = !!on;
-        if (on === extra) return true;
-        var ns = setSlotCount(state, baseSlots + (on ? 1 : 0));
-        if (!ns) return false;
-        extra = on; state = ns;
-        return true;
-      }
-    };
-    return game;
-  }
-
   return {
     EMPTY: EMPTY, HOLE: HOLE, MAX_ANTS: MAX_ANTS,
     rng: rng, parseLevel: parseLevel, createState: createState,
@@ -713,7 +643,6 @@
     isReachable: isReachable, setSlotCount: setSlotCount, view: view,
     openerShown: openerShown, showOpener: showOpener,
     solve: solve, hint: hint, randomPlayouts: randomPlayouts,
-    generateTiles: generateTiles, buildLevel: buildLevel, buildLevels: buildLevels,
-    createGame: createGame
+    generateTiles: generateTiles, buildLevel: buildLevel
   };
 });

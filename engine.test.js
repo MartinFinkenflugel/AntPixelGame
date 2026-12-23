@@ -8,10 +8,23 @@ function test(name, fn) {
   try { fn(); passed++; console.log('ok   ' + name); }
   catch (e) { console.log('FAIL ' + name + '\n     ' + (e.stack || e)); process.exitCode = 1; }
 }
+// plays on one board: tap() returns the events, or null when the tap is not allowed
+function start(level, opts) {
+  var s = E.createState(level, null, opts);
+  return {
+    status: function () { return E.status(s); },
+    view: function () { return E.view(s); },
+    tap: function (i) {
+      if (E.legalMoves(s).indexOf(i) < 0) return null;
+      var r = E.applyMove(s, i); s = r.state; return r.events;
+    },
+    slots: function (n) { var ns = E.setSlotCount(s, n); s = ns || s; return !!ns; }   // false: a tile would drop out
+  };
+}
 var PAL = { r: '#e53935', b: '#1e88e5', g: '#43a047', y: '#fdd835' };
 
 test('1x1 board: one tap wins', function () {
-  var g = E.createGame({ grid: ['r'], palette: PAL, stacks: [['r1']] });
+  var g = start({ grid: ['r'], palette: PAL, stacks: [['r1']] });
   assert.strictEqual(g.status(), 'playing');
   var ev = g.tap(0);
   assert.deepStrictEqual(ev.map(function (e) { return e.type; }), ['place', 'eat', 'leave']);
@@ -65,33 +78,25 @@ test('stuck: one slot clogged by a waiting tile', function () {
   assert.strictEqual(E.solve(E.createState(lvl, [['r1', 'b8']], { slots: 2 })).solvable, true);
 });
 
-test('undo, restart and extra slot', function () {
-  var lvl = { grid: ['bbb', 'brb', 'bbb'], palette: PAL, stacks: [['r1', 'b8']] };
-  var g = E.createGame(lvl, { slots: 1 });
+test('an extra slot gets a stuck game going again', function () {
+  var g = start({ grid: ['bbb', 'brb', 'bbb'], palette: PAL, stacks: [['r1', 'b8']] }, { slots: 1 });
   g.tap(0);
   assert.strictEqual(g.status(), 'stuck');
-  assert.ok(g.setExtraSlot(true));             // extra slot unsticks
+  assert.strictEqual(g.tap(0), null);          // no free slot
+  assert.ok(g.slots(2));
   assert.strictEqual(g.status(), 'playing');
+  assert.strictEqual(g.tap(5), null);          // no such stack
+  assert.ok(g.slots(1) && g.slots(2));         // one waiting tile fits in one slot
   g.tap(0);
   assert.strictEqual(g.status(), 'won');
-  assert.ok(g.undo());
-  assert.strictEqual(g.view().remaining, 9);
-  assert.strictEqual(g.view().slots.length, 2);
-  assert.strictEqual(g.setExtraSlot(false), true);  // 1 tile, 1 slot: fits
-  g.restart();
-  assert.strictEqual(g.canUndo(), false);
-  assert.strictEqual(g.view().remaining, 9);
-  assert.strictEqual(g.tap(5), null);         // illegal tap
 });
 
-test('setExtraSlot(false) refused when it would drop a tile', function () {
-  var lvl = { grid: ['bbbbb', 'brbyb', 'bbbbb'], palette: PAL, stacks: [['r1'], ['y1'], ['b13']] };
-  var g = E.createGame(lvl, { slots: 1 });
-  assert.ok(g.setExtraSlot(true));
+test('a slot cannot go while its tile has nowhere else to wait', function () {
+  var g = start({ grid: ['bbbbb', 'brbyb', 'bbbbb'], palette: PAL, stacks: [['r1'], ['y1'], ['b13']] }, { slots: 2 });
   g.tap(0); g.tap(1);                        // red and yellow both wait
   assert.strictEqual(g.status(), 'stuck');
-  assert.strictEqual(g.setExtraSlot(false), false);
-  assert.strictEqual(g.extraSlot, true);
+  assert.strictEqual(g.slots(1), false);
+  assert.strictEqual(g.view().slots.length, 2);
 });
 
 test('waiting tile resumes later and multiple colours chain', function () {
@@ -198,7 +203,7 @@ test('generator: 14x14 mushroom within budget and fast', function () {
   var ms = Date.now() - t0;
   console.log('     mushroom: ' + lvl.meta.blocks + ' blocks, ' + lvl.meta.taps + ' taps, stacks ' +
     lvl.stacks.length + ', difficulty ' + lvl.meta.difficulty + ', est ' + lvl.meta.estSeconds + 's, built in ' + ms + 'ms');
-  var g = E.createGame(lvl);
+  var g = start(lvl);
   lvl.meta.solution.forEach(function (m) { assert.ok(g.tap(m)); });
   assert.strictEqual(g.status(), 'won');
 });
@@ -211,11 +216,6 @@ test('generator: rejects boards over budget', function () {
   assert.throws(function () { E.buildLevel(big); });
 });
 
-test('buildLevels sorts easiest first', function () {
-  var out = E.buildLevels([MUSHROOM, HEART], { seed: 3 });
-  assert.ok(out[0].meta.difficulty <= out[1].meta.difficulty);
-});
-
 test('tile cap is 10% of blocks for big pictures, 20 for small', function () {
   var row = new Array(31).join('r'), big = { grid: new Array(31).join(row + '\n').trim(), palette: { r: '#f00' } };
   assert.strictEqual(E.parseLevel(big).maxAnts, 90);
@@ -224,7 +224,7 @@ test('tile cap is 10% of blocks for big pictures, 20 for small', function () {
 });
 
 test('lowest tile sends its ants first', function () {
-  var g = E.createGame({ grid: ['bbbbb', 'brrrb', 'bbbbb'], palette: PAL, stacks: [['r2'], ['r1'], ['b12']] });
+  var g = start({ grid: ['bbbbb', 'brrrb', 'bbbbb'], palette: PAL, stacks: [['r2'], ['r1'], ['b12']] });
   g.tap(0); g.tap(1);                       // both red tiles wait: the red blocks are walled in
   var reds = g.tap(2).filter(function (e) { return e.type === 'eat' && e.color === 'r'; });
   assert.strictEqual(reds.length, 3);
@@ -235,7 +235,7 @@ test('lowest tile sends its ants first', function () {
 test('walled-in empty pocket is not open space', function () {
   // the yellow block sits above a pocket enclosed by red, like the gap between a balloon's ropes
   var lv = { grid: ['rrrrr', 'rryrr', 'rr.rr', 'rrrrr'], palette: { r: '#f00', y: '#ff0' } };
-  var g = E.createGame(lv, { stacks: [['y1'], ['r18']] });
+  var g = start(Object.assign({ stacks: [['y1'], ['r18']] }, lv));
   assert.strictEqual(g.tap(0).filter(function (e) { return e.type === 'eat'; }).length, 0);
   assert.strictEqual(g.view().cells[2][2], null);
   var ev = g.tap(1).filter(function (e) { return e.type === 'eat'; });
@@ -252,6 +252,43 @@ test('opener in sight: a big tile that can eat now must be visible', function ()
   var blind = [['r1', 'r1', 'b12'], ['r1']], fixes = E.showOpener(E.createState(lv, blind), blind);
   assert.strictEqual(fixes.length, 3);
   fixes.forEach(function (f) { assert.ok(shown(f.stacks)); });
+});
+
+// How different two colours look (CIEDE2000): 0 = the same, about 10 = a shade of the same colour, 100 = black and white.
+function difference(hex1, hex2) {
+  var rad = Math.PI / 180, lab = function (hex) {
+    var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    var f = function (x, y, z, white) { var t = (x * c[0] + y * c[1] + z * c[2]) / white; return t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116; };
+    var X = f(0.4124564, 0.3575761, 0.1804375, 0.95047), Y = f(0.2126729, 0.7151522, 0.072175, 1), Z = f(0.0193339, 0.119192, 0.9503041, 1.08883);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+  };
+  var p = lab(hex1), q = lab(hex2), pow7 = function (c) { return Math.sqrt(Math.pow(c, 7) / (Math.pow(c, 7) + Math.pow(25, 7))); };
+  var g = 1.5 - 0.5 * pow7((Math.hypot(p[1], p[2]) + Math.hypot(q[1], q[2])) / 2);
+  var c1 = Math.hypot(p[1] * g, p[2]), c2 = Math.hypot(q[1] * g, q[2]), grey = !c1 || !c2;
+  var h1 = (Math.atan2(p[2], p[1] * g) / rad + 360) % 360, h2 = (Math.atan2(q[2], q[1] * g) / rad + 360) % 360;
+  var dh = grey ? 0 : ((h2 - h1 + 540) % 360) - 180, h = grey ? (c1 ? h1 : h2) : (h1 + dh / 2 + 360) % 360, l = (p[0] + q[0]) / 2, c = (c1 + c2) / 2;
+  var cos = function (a) { return Math.cos(a * rad); };
+  var t = 1 - 0.17 * cos(h - 30) + 0.24 * cos(2 * h) + 0.32 * cos(3 * h + 6) - 0.2 * cos(4 * h - 63);
+  var dL = (q[0] - p[0]) / (1 + 0.015 * Math.pow(l - 50, 2) / Math.sqrt(20 + Math.pow(l - 50, 2)));
+  var dC = (c2 - c1) / (1 + 0.045 * c), dH = 2 * Math.sqrt(c1 * c2) * Math.sin(dh / 2 * rad) / (1 + 0.015 * c * t);
+  var turn = -2 * pow7(c) * Math.sin(60 * rad * Math.exp(-Math.pow((h - 275) / 25, 2)));
+  return Math.sqrt(dL * dL + dC * dC + dH * dH + turn * dC * dH);
+}
+
+test('the colours of one picture are easy to tell apart', function () {
+  assert.strictEqual(difference('#123456', '#123456'), 0);
+  assert.strictEqual(Math.round(difference('#000000', '#ffffff')), 100);
+  var alike = [];
+  require('./levels.js').LEVELS.forEach(function (lv) {
+    var used = Object.keys(lv.palette).filter(function (k) { return lv.rows.some(function (r) { return r.indexOf(k) >= 0; }); });
+    used.forEach(function (a, i) {
+      used.slice(i + 1).forEach(function (b) {
+        var d = difference(lv.palette[a], lv.palette[b]);
+        if (d < 12) alike.push(lv.id + ': ' + a + ' ' + lv.palette[a] + ' and ' + b + ' ' + lv.palette[b] + ' differ by ' + d.toFixed(1) + ', at least 12 is needed');
+      });
+    });
+  });
+  assert.deepStrictEqual(alike, []);
 });
 
 test('no level starts blind', function () {

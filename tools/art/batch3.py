@@ -59,7 +59,7 @@ kwwwww
 .kkkkk
 ...kkk"""))
 
-add('lollipop','Lollipop','🍭',{'p':'#ff4fa3','w':'#ffffff','y':'#ffd400','b':'#6fd3ff','s':'#d9d9d9'},[
+add('lollipop','Lollipop','🍭',{'p':'#ff4fa3','w':'#ffffff','y':'#ffd400','b':'#6fd3ff','s':'#b9bec8'},[
 ".....pppppp.....",
 "...ppwwwwwwpp...",
 "..pwwyyyyyywwp..",
@@ -113,7 +113,7 @@ ggggggo
 ggggggo
 gggggyo"""))
 
-add('crown','Crown','👑',{'y':'#ffd400','o':'#e0a800','r':'#e0262f','b':'#1e88e5','g':'#43a047'},sym("""
+add('crown','Crown','👑',{'y':'#ffd400','o':'#d18f00','r':'#e0262f','b':'#1e88e5','g':'#43a047'},sym("""
 y.....y.
 yo...ooo
 yyo.oyyy

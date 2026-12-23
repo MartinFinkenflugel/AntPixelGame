@@ -1,5 +1,5 @@
 from helpers import *
-add('panda','Panda','🐼',{'k':'#222222','w':'#ffffff','p':'#ff9fb5','g':'#cfd3d8'},sym("""
+add('panda','Panda','🐼',{'k':'#222222','w':'#ffffff','p':'#ff9fb5','g':'#b4bbc4'},sym("""
 ..kkk...
 .kkkkk..
 .kkkkwww
@@ -57,7 +57,7 @@ dgrggggg
 .dgrrrrr
 ..dggggg
 ...ddddd"""))
-add('pig','Pig','🐷',{'d':'#d0607e','p':'#ffb3c6','k':'#222222','n':'#ff8fab'},sym("""
+add('pig','Pig','🐷',{'d':'#b3446a','p':'#ffb3c6','k':'#222222','n':'#f77398'},sym("""
 dd.....
 dpd....
 dppdddd
@@ -82,7 +82,7 @@ dbbbttk
 ddbbttt
 .ddbbbb
 ..ddddd"""))
-add('bunny','Bunny','🐰',{'g':'#9aa3ad','w':'#ffffff','p':'#ff9fb5','k':'#222222','r':'#ff8fab'},sym("""
+add('bunny','Bunny','🐰',{'g':'#9aa3ad','w':'#ffffff','p':'#ff9fb5','k':'#222222','r':'#e8557f'},sym("""
 ..gg...
 .gwpg..
 .gwpg..

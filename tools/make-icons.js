@@ -1,5 +1,5 @@
 // Draws the app icons (a chunky strawberry being eaten by an ant) with headless Chrome.
-// usage: NODE_PATH=$(npm root -g) node tools/make-icons.js   (needs playwright + Chrome)
+// usage: NODE_PATH=$(npm root -g) node tools/make-icons.js   (needs playwright)
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
 const root = path.join(__dirname, '..');
 const draw = (size) => {
@@ -24,7 +24,7 @@ const draw = (size) => {
   return c.toDataURL('image/png');
 };
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }), p = await b.newPage();
+  const b = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' })), p = await b.newPage();
   for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
     const url = await p.evaluate(draw, size);
     fs.writeFileSync(path.join(root, name), Buffer.from(url.split(',')[1], 'base64'));

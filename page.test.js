@@ -1,4 +1,5 @@
 // Plays the built index.html in headless Chrome. Run: node page.test.js   (build first; needs playwright or playwright-core)
+// Only the tests with a word in their name: node page.test.js Undo
 // Nothing goes over the network: the live address and GoatCounter are both answered from here.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), http = require('http');
@@ -6,14 +7,17 @@ let pw; try { pw = require('playwright'); } catch (e) { pw = require('playwright
 const HTML = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const LIVE = 'https://martinfinkenflugel.github.io/AntPixelGame/';
 const FAST = { walk: 20000, gap: 0, chomp: 1 };   // ants that finish at once
+const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let browser, passed = 0;
 
 // Opens the game with a save. `counts` collects what the page sends to GoatCounter, which takes `limit` per second.
 async function open(opts) {
   const o = Object.assign({ url: LIVE, save: {}, queue: [], stats: {}, human: false, limit: 4 }, opts), counts = { taken: [], refused: 0, limit: o.limit };
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block', userAgent: o.agent });
   await ctx.addInitScript(o => {
+    if (window !== top) return;
+    window.refused = []; addEventListener('securitypolicyviolation', e => refused.push(e.effectiveDirective + ' ' + e.blockedURI));
     if (o.human) Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
     if (sessionStorage.getItem('seeded')) return;   // a reload keeps what the game saved
     sessionStorage.setItem('seeded', '1');
@@ -55,7 +59,10 @@ async function open(opts) {
   };
   await page.goto(o.url); await page.evaluate(helpers);
   page.again = async () => { await page.reload(); await page.evaluate(helpers); };
-  return { page, counts, close: async () => { await ctx.close(); assert.deepStrictEqual(errors, []); } };
+  return { page, counts, close: async () => {
+    const refused = o.refuses ? [] : await page.evaluate(() => window.refused);
+    await ctx.close(); assert.deepStrictEqual([errors, refused], [[], []]);   // no errors, and the page's own security policy never got in its way
+  } };
 }
 async function test(name, opts, fn) {
   const t0 = Date.now();
@@ -331,7 +338,7 @@ const tests = [
     const server = http.createServer((q, r) => {
       const f = path.join(__dirname, q.url === '/' ? 'index.html' : path.basename(q.url));
       if (!types[path.extname(f)] || !fs.existsSync(f)) return r.writeHead(404).end();
-      r.writeHead(200, { 'content-type': types[path.extname(f)] }).end(fs.readFileSync(f));
+      r.writeHead(200, { 'content-type': types[path.extname(f)], 'last-modified': 'Thu, 01 Oct 2026 12:34:56 GMT' }).end(fs.readFileSync(f));
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     const ctx = await browser.newContext(), page = await ctx.newPage(), url = 'http://127.0.0.1:' + server.address().port + '/';
@@ -343,7 +350,67 @@ const tests = [
       assert.deepStrictEqual(await page.evaluate(() => caches.keys()), ['another-site-v1', 'antpixels-v1']);
       server.closeAllConnections(); await new Promise(r => server.close(r));
       await page.reload(); assert.strictEqual(await page.evaluate(() => __ant.state.moves), 0);
+      assert.strictEqual(await page.evaluate(() => { document.getElementById('lInfo').click(); return document.getElementById('iVersion').textContent; }), 'Version: 2026-10-01 12:34 UTC');
     } finally { await ctx.close(); server.close(); }
+  }],
+  ['the hint arrow comes to rest, and then nothing is drawn any more', { save: { dbg: FAST } }, async p => {
+    const r = await p.evaluate(async () => {
+      let frames = 0; const real = window.requestAnimationFrame;
+      window.requestAnimationFrame = f => real(t => { frames++; f(t); });
+      const count = async ms => { frames = 0; await pause(ms); return frames; };
+      press('bHint'); while (document.getElementById('bHint').classList.contains('busy')) await pause(5);
+      const moving = await count(1000); await pause(4500);
+      return { moving, resting: await count(500), shown: __ant.hint >= 0 };
+    });
+    assert.ok(r.moving > 5, 'the arrow moves at first'); assert.deepStrictEqual([r.resting, r.shown], [0, true]);
+  }],
+  ['every puzzle name fits on small phones', {}, async p => {
+    for (const font of ['', 'DejaVu Sans']) for (const width of [320, 360, 375, 390, 401, 412]) {   // the own font, and a wide one
+      await p.setViewportSize({ width, height: 700 });
+      const cut = await p.evaluate(font => {
+        document.body.style.fontFamily = font; const out = [], el = document.getElementById('lvlName');
+        for (const l of LEVELS) { go(l.id); if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1) out.push(l.name); }
+        return out;
+      }, font);
+      assert.deepStrictEqual(cut, [], 'cut off at ' + width + ' ' + font);
+    }
+  }],
+  ['a progress code brings solved puzzles to another device', { save: { done: { apple: true, bunny: true, gone: true } } }, async p => {
+    const code = await p.evaluate(async () => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed'));   // then the code is shown to copy by hand
+      press('bLevels'); press('lKeep'); press('kCopy'); await pause(50); return document.getElementById('kCode').value;
+    });
+    assert.deepStrictEqual([code.split(':')[0], code.split(':')[1].split(',').sort()], ['AntPixels1', ['apple', 'bunny']]);
+    const other = await open({ save: { done: { apple: true, pizza: true } } });
+    const load = text => other.page.evaluate(async text => {
+      document.getElementById('kCode').value = text; press('kLoad'); await pause(50);
+      return [Object.keys(saved().done).sort().join(), document.getElementById('toast').textContent];
+    }, text);
+    await other.page.evaluate(() => { press('bLevels'); press('lKeep'); });
+    for (const junk of ['', 'hello', 'AntPixels1', '{"done":{"cat":true}}', '<img src=x onerror=alert(1)>']) assert.strictEqual((await load(junk))[0], 'apple,pizza', junk);
+    const [done, said] = await load('  ' + code + ',__proto__,constructor,nonsense\n');
+    assert.strictEqual(done, 'apple,bunny,pizza'); assert.match(said, /\b1\b/);
+    await other.close();
+  }],
+  ['Safari players with progress hear once that Safari can clear it, others do not', { save: { done: { apple: true } }, agent: SAFARI }, async p => {
+    const warns = page => page.evaluate(() => { press('bLevels'); return document.getElementById('lWarn').offsetHeight > 0; });
+    assert.strictEqual(await warns(p), true);
+    assert.deepStrictEqual(await p.evaluate(() => { press('lWarn'); return [shown('ovKeep'), document.getElementById('kWarn').hidden]; }), [true, false]);
+    await p.again(); assert.strictEqual(await warns(p), false);
+    for (const o of [{ agent: SAFARI }, { save: { done: { apple: true } } }]) { const g = await open(o); assert.strictEqual(await warns(g.page), false); await g.close(); }
+  }],
+  ['the page only talks to itself and the counter', { refuses: true }, async p => {
+    const r = await p.evaluate(async () => {
+      const add = (tag, o) => document.body.appendChild(Object.assign(document.createElement(tag), o));
+      await fetch('https://blocked.invalid/a').catch(() => {});
+      add('script', { src: 'https://blocked.invalid/b.js' }); add('img', { src: 'https://blocked.invalid/c.png' }); add('iframe', { src: 'https://blocked.invalid/d' });
+      add('form', { action: 'https://blocked.invalid/e', method: 'post' }).submit();
+      await pause(300); return refused.map(x => x.split(' ')[0]).sort();
+    });
+    assert.deepStrictEqual(r, ['connect-src', 'form-action', 'frame-src', 'img-src', 'script-src-elem']);
+  }],
+  ['the About panel makes up no version when the site does not say when it was updated', {}, async p => {   // the offline test checks a real time
+    assert.strictEqual(await p.evaluate(() => { press('bLevels'); press('lInfo'); return document.getElementById('iVersion').textContent; }), 'Version: unknown');
   }],
   ['the live site counts a win once', { human: true, save: { dbg: FAST } }, async (p, counts) => {
     await p.evaluate(async () => { await solve(); await pause(3500); });
@@ -354,7 +421,7 @@ const tests = [
 
 (async () => {
   browser = await pw.chromium.launch().catch(() => pw.chromium.launch({ channel: 'chrome' }));   // no bundled browser: use the installed Chrome
-  const todo = tests.slice(), worker = async () => { while (todo.length) await test(...todo.shift()); };
+  const todo = tests.filter(t => t[0].includes(process.argv[2] || '')), worker = async () => { while (todo.length) await test(...todo.shift()); };
   await Promise.all([worker(), worker(), worker()]);
   await browser.close();
   console.log('\n' + passed + ' tests passed' + (process.exitCode ? ', some FAILED' : ''));
