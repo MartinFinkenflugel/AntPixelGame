@@ -171,7 +171,7 @@
   <p id="iStats" style="font-weight:700;display:none"></p>
   <p>No ads, no accounts, no cookies. The game sends anonymous counts (a new player, a visit, a puzzle solved) to <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>, a privacy-friendly counter that stores no personal data.</p>
   <p>Provided "as is", without warranty of any kind.</p>
-  <p id="iVersion" style="opacity:.7">Version: 2026-12-21 21:18 UTC · a9fcf5c</p>
+  <p id="iVersion" style="opacity:.7">Version: 2026-12-23 08:43 UTC · bf7ddc9</p>
   <button class="ib go" id="iClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
 </div></div>
 
@@ -916,14 +916,17 @@ Store.load();
 
 // ================= stats =================
 // Anonymous, cookie-free counts via GoatCounter (goatcounter.com). No personal data, no cookies,
-// no third-party script: only these counts are sent. Nothing is sent from a local file, a preview
-// or an automated browser. Offline counts wait in a small queue and go out on the next online start.
+// no third-party script: only these counts are sent. Only the live site sends them: not a copy hosted
+// elsewhere, a local file, a preview or an automated browser. Offline counts wait in a small queue and
+// go out on the next online start.
 const Stats = {
   code: 'antpixelgame',             // GoatCounter site code: https://antpixelgame.goatcounter.com
+  host: 'martinfinkenflugel.github.io',   // the live site; change this when the game moves
+  gap: 500,                         // ms between counts: GoatCounter refuses more than 4 per second
   key: 'antpixels.stats',
   data: { counted: false, queue: [] },
   get on() {
-    return !!this.code && /^https:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname) && !navigator.webdriver;
+    return !!this.code && location.protocol === 'https:' && location.hostname === this.host && !navigator.webdriver;
   },
   load() { try { const s = localStorage.getItem(this.key); if (s) Object.assign(this.data, JSON.parse(s)); } catch (e) {} },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} },
@@ -931,8 +934,11 @@ const Stats = {
     const q = 'p=' + encodeURIComponent(path) + (event ? '&e=true&ns=1' : '&t=' + encodeURIComponent(document.title)) + '&rnd=' + Math.random().toString(36).slice(2, 7);
     return 'https://' + this.code + '.goatcounter.com/count?' + q;
   },
+  // Resolves once GoatCounter took the count (or called it invalid, so sending it again is no use). Rejects when
+  // offline or refused for going too fast. That needs a readable (CORS) answer: 'no-cors' hides a refusal.
   send(path, event) {
-    return fetch(this.url(path, event), { mode: 'no-cors', keepalive: true, credentials: 'omit', cache: 'no-store' });
+    return fetch(this.url(path, event), { keepalive: true, credentials: 'omit', cache: 'no-store' })
+      .then(r => { if (!r.ok && r.status !== 400) throw new Error('count refused: ' + r.status); });
   },
   // queue an event (each solve counts, also offline) and try to send everything waiting
   event(name) {
@@ -940,12 +946,12 @@ const Stats = {
     this.data.queue.push(name); if (this.data.queue.length > 100) this.data.queue.splice(0, this.data.queue.length - 100);
     this.save(); this.flush();
   },
-  flush() {
+  flush() {   // one at a time, `gap` apart; a count leaves the queue only once it has arrived
     if (!this.on || this.busy || !this.data.queue.length) return;
     this.busy = true;
-    const name = this.data.queue[0];
-    this.send(name, true).then(() => {
-      this.data.queue.shift(); this.save(); this.busy = false; this.flush();
+    const next = () => { this.busy = false; this.flush(); };
+    this.send(this.data.queue[0], true).then(() => {
+      this.data.queue.shift(); this.save(); setTimeout(next, this.gap);
     }, () => { this.busy = false; });
   },
   start() {
@@ -1372,10 +1378,14 @@ function finishTurn() {
   vcells = view.cells.slice();
   vslots = view.slots.map(() => null);
   view.slots.forEach((t, e) => { if (t) vslots[slotMap[e]] = { c: t.c, n: t.n }; });
-  updateHud();
-  const st = A.status(state);
-  if (st === 'won') { setTimeout(showWin, 350); return; }
-  if (st === 'stuck') { setTimeout(() => { if (A.status(state) === 'stuck' && !animating) showStuck(); }, 450); return; }
+  if (A.status(state) === 'won') { Store.data.done[level.id] = true; Store.save(); Stats.solved(level); }
+  updateHud(); showEnd();
+}
+// Won or stuck: show the popup after a short pause, unless the player has moved on by then (undo, restart, other level).
+function showEnd() {
+  const st = A.status(state), at = state;
+  if (st === 'play') return;
+  setTimeout(() => { if (state === at) (st === 'won' ? showWin : showStuck)(); }, st === 'won' ? 350 : 450);
 }
 
 // ================= main loop =================
@@ -1489,8 +1499,6 @@ function drawPic(pc, lv, cells) {
 function hideOverlays() { ['ovStuck', 'ovWin', 'ovLevels'].forEach(id => $(id).classList.add('hidden')); }
 function showStuck() { Stats.failed(level); Sfx.stuck(); buzz([20, 60, 20]); drawPic($('stuckPic'), level, vcells); $('ovStuck').classList.remove('hidden'); }
 function showWin() {
-  Store.data.done[level.id] = true; Store.save(); updateHud();
-  Stats.solved(level);
   Sfx.win(); buzz([30, 50, 30, 50, 60]);
   const pc = $('winPic'), g = pc.getContext('2d'), w = level.rows[0].length, h = level.rows.length, s = Math.floor(150 / Math.max(w, h));
   pc.width = w * s + 10; pc.height = h * s + 10; g.clearRect(0, 0, pc.width, pc.height);
@@ -1555,7 +1563,9 @@ function undo() {
   Sfx.undo(); buzz(10); Stats.undid(level);
   state = history.pop(); queue = []; hint = -1; animating = false;
   showBack(Math.max(0, back - 1));
-  hideOverlays(); syncVisual(); updateHud();
+  hideOverlays(); syncVisual();
+  Store.data.extra = view.slots.length > 5; Store.save();   // the step taken back may be a press on Extra slot
+  updateHud(); showEnd();
 }
 function restart(after) { Stats.restarted(level, typeof after === 'string' ? after : ''); Sfx.undo(); loadLevel(levelIdx); }
 // When no win is possible any more, the hint button points at Undo and shows how many undos lead back to a
@@ -1582,12 +1592,11 @@ function askHint() {
 }
 function toggleExtra() {
   const want = Store.data.extra ? 5 : 6;
-  if (animating) return;
+  if (animating || A.status(state) === 'won') return;
   const n = A.setSlots(state, want);
   if (!n) { Sfx.deny(); const b = $('bExtra'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
   Store.data.extra = !Store.data.extra; Store.save();
-  history.push(state); state = n; hint = -1; showBack(0); Sfx.land(); syncVisual(); updateHud();
-  const st = A.status(state); if (st === 'won') showWin();
+  history.push(state); state = n; hint = -1; showBack(0); Sfx.land(); syncVisual(); updateHud(); showEnd();
 }
 
 cv.addEventListener('pointerdown', e => {
