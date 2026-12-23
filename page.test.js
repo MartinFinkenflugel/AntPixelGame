@@ -15,6 +15,8 @@ async function open(opts) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await ctx.addInitScript(o => {
     if (o.human) Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+    if (sessionStorage.getItem('seeded')) return;   // a reload keeps what the game saved
+    sessionStorage.setItem('seeded', '1');
     localStorage.setItem('antpixels.v1', JSON.stringify(Object.assign({ done: {}, mute: true }, o.save)));
     localStorage.setItem('antpixels.stats', JSON.stringify({ counted: true, queue: o.queue }));
   }, o);
@@ -31,19 +33,24 @@ async function open(opts) {
   });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(o.url);
-  await page.evaluate(() => {
+  const helpers = () => {
     window.pause = ms => new Promise(r => setTimeout(r, ms));
     window.play = async i => { __ant.tap(i); while (__ant.animating) await pause(5); };
     window.solve = async () => { while (__ant.A.status(__ant.state) === 'play') await play(__ant.A.hint(__ant.state)); };
     window.shown = id => !document.getElementById(id).classList.contains('hidden');
     window.saved = () => JSON.parse(localStorage.getItem('antpixels.v1'));
     window.extra = () => ({ slots: __ant.view.slots.length, on: document.getElementById('bExtra').classList.contains('on'), saved: saved().extra });
-  });
+    window.board = () => JSON.stringify([__ant.view, __ant.state.moves]);
+    window.press = id => document.getElementById(id).click();
+    window.canUndo = () => !document.getElementById('bUndo').disabled;
+  };
+  await page.goto(o.url); await page.evaluate(helpers);
+  page.again = async () => { await page.reload(); await page.evaluate(helpers); };
   return { page, counts, close: async () => { await ctx.close(); assert.deepStrictEqual(errors, []); } };
 }
 async function test(name, opts, fn) {
-  try { const g = await open(opts); await fn(g.page, g.counts); await g.close(); passed++; console.log('ok   ' + name); }
+  const t0 = Date.now();
+  try { const g = await open(opts); await fn(g.page, g.counts); await g.close(); passed++; console.log('ok   ' + name + ' (' + (Date.now() - t0) + ' ms)'); }
   catch (e) { console.log('FAIL ' + name + '\n     ' + (e.stack || e)); process.exitCode = 1; }
 }
 
@@ -55,7 +62,7 @@ const tests = [
   ['getting stuck shows the popup', { save: { dbg: FAST } }, async p => {
     const r = await p.evaluate(async () => {
       const A = __ant.A, rnd = AntEngine.rng(1);
-      __ant.loadLevel(LEVELS.length - 1);
+      __ant.loadLevel(LEVELS.findIndex(l => l.id === 'stroopwafel'));   // small, and random taps often fail
       while (A.status(__ant.state) === 'play') { const m = AntEngine.legalMoves(__ant.state); await play(m[Math.floor(rnd() * m.length)]); }
       await pause(700); return { status: A.status(__ant.state), stuck: shown('ovStuck') };
     });
@@ -84,8 +91,8 @@ const tests = [
   }],
   ['Undo past an Extra slot press keeps the button and the slots together', { save: { dbg: FAST } }, async p => {
     const r = await p.evaluate(async () => {
-      const press = id => { document.getElementById(id).click(); return extra(); };
-      await play(0); return [press('bExtra'), press('bUndo'), press('bExtra')];
+      const after = id => { press(id); return extra(); };
+      await play(0); return [after('bExtra'), after('bUndo'), after('bExtra')];
     });
     const on = { slots: 6, on: true, saved: true }, off = { slots: 5, on: false, saved: false };
     assert.deepStrictEqual(r, [on, off, on]);
@@ -99,6 +106,57 @@ const tests = [
     });
     assert.deepStrictEqual(r.other, { win: false, done: [r.first] });
     assert.deepStrictEqual(r.undone, { win: false, done: [r.first, r.second], status: 'play' });
+  }],
+  ['a half-finished puzzle is still there after a reload, with Undo', { save: { dbg: FAST } }, async p => {
+    const before = await p.evaluate(async () => {
+      __ant.loadLevel(LEVELS.length - 1); const start = board();
+      await play(0); await play(1); press('bExtra'); const three = board(); await play(2); return { start, three, now: board() };
+    });
+    await p.again();
+    const after = await p.evaluate(() => {
+      const r = { now: board(), extra: extra() }; press('bUndo'); r.three = board();
+      while (canUndo()) press('bUndo'); r.start = board(); return r;
+    });
+    assert.deepStrictEqual(after.extra, { slots: 6, on: true, saved: true }); delete after.extra;
+    assert.deepStrictEqual(after, before);
+    await p.again();
+    assert.strictEqual(await p.evaluate(() => canUndo()), false);   // undone to the start: nothing left to pick up
+  }],
+  ['closing the game while the last ants walk still counts as a win', { save: {} }, async p => {
+    await p.evaluate(async () => {   // every tap at once, as soon as a slot is free; ants at normal speed
+      while (__ant.A.status(__ant.state) === 'play') { __ant.tap(__ant.A.hint(__ant.state)); await pause(20); }
+    });
+    assert.deepStrictEqual(await p.evaluate(() => [__ant.animating, Object.keys(saved().done).length]), [true, 0]);
+    await p.again(); await sleep(600);
+    assert.deepStrictEqual(await p.evaluate(() => [shown('ovWin'), Object.keys(saved().done).length, saved().game]), [true, 1, null]);
+    await p.again();
+    assert.deepStrictEqual(await p.evaluate(() => [__ant.state.moves, canUndo()]), [0, false]);
+  }],
+  ['a saved game that no longer fits its puzzle is dropped', { save: { dbg: FAST } }, async p => {
+    for (const change of [{ stacks: '[]' }, { run: '5099999' }, { run: 'nonsense' }, { run: null }, { id: 'gone' }]) {
+      await p.evaluate(async c => { __ant.loadLevel(0); await play(0); const s = saved(); Object.assign(s.game, c); localStorage.setItem('antpixels.v1', JSON.stringify(s)); }, change);
+      await p.again();
+      assert.deepStrictEqual(await p.evaluate(() => [__ant.state.moves, canUndo(), saved().game]), [0, false, null], JSON.stringify(change));
+    }
+  }],
+  ['Undo takes back a restart', { save: { dbg: FAST } }, async p => {
+    const r = await p.evaluate(async () => {
+      __ant.loadLevel(LEVELS.length - 1); const start = board(); press('bRestart'); const nothingToUndo = !canUndo();
+      await play(0); await play(1); const before = board();
+      press('bRestart'); press('bRestart'); const restarted = board() === start; press('bUndo');
+      return { nothingToUndo, restarted, back: board() === before, saved: saved().game.run };
+    });
+    assert.deepStrictEqual(r, { nothingToUndo: true, restarted: true, back: true, saved: '501' });
+  }],
+  ['Restart during the last ants can be undone, and Play again after a win starts clean', { save: { dbg: FAST } }, async p => {
+    const r = await p.evaluate(async () => {
+      const A = __ant.A, id = LEVELS[0].id;
+      for (;;) { __ant.tap(A.hint(__ant.state)); if (A.status(__ant.state) === 'won') break; while (__ant.animating) await pause(5); }
+      press('bRestart'); const lost = !saved().done[id]; press('bUndo'); await pause(500);
+      const undone = [shown('ovWin'), !!saved().done[id]]; press('wReplay');
+      return { lost, undone, replay: [__ant.state.moves, canUndo(), shown('ovWin')] };
+    });
+    assert.deepStrictEqual(r, { lost: true, undone: [true, true], replay: [0, false, false] });
   }],
   ['counts made offline all arrive, within the speed GoatCounter allows', { human: true, queue: Array.from({ length: 12 }, (_, i) => 'offline-' + i) }, async (p, counts) => {
     for (let t = 0; t < 100 && await p.evaluate(() => JSON.parse(localStorage.getItem('antpixels.stats')).queue.length); t++) await sleep(100);
@@ -125,7 +183,8 @@ const tests = [
 
 (async () => {
   browser = await pw.chromium.launch().catch(() => pw.chromium.launch({ channel: 'chrome' }));   // no bundled browser: use the installed Chrome
-  for (const t of tests) await test(...t);
+  const todo = tests.slice(), worker = async () => { while (todo.length) await test(...todo.shift()); };
+  await Promise.all([worker(), worker(), worker()]);
   await browser.close();
   console.log('\n' + passed + ' tests passed' + (process.exitCode ? ', some FAILED' : ''));
 })().catch(e => { console.error(e); process.exit(1); });

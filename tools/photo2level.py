@@ -360,7 +360,7 @@ def preview(im, palette, rows, path, size=480):
 def hardest_layout(level, out, tries):
     """Run tools/hardgen.js on this level and return its hardest candidate layout."""
     src, dst = os.path.join(out, level['id'] + '.json'), os.path.join(out, level['id'] + '.hard.json')
-    # hardgen's own pick spreads many levels over a rising target; for one level read all candidates
+    # the candidates also carry the tile count and time that make_level prints
     subprocess.run(['node', os.path.join(ROOT, 'tools', 'hardgen.js'), src, dst], check=True,
                    env={**os.environ, 'K': str(tries)}, stderr=subprocess.DEVNULL)
     with open(dst + '.cands.json') as f:
@@ -400,6 +400,12 @@ def insert(source, text, hardness):
 def existing_ids():
     js = "console.log(JSON.stringify(require(process.argv[1]).LEVELS.map(l=>l.id)))"
     return json.loads(subprocess.run(['node', '-e', js, os.path.join(ROOT, 'levels.js')], check=True, capture_output=True, text=True).stdout)
+
+
+def themes():
+    """The theme names of the game: the keys of the THEMES map in src/shell.html."""
+    with open(os.path.join(ROOT, 'src', 'shell.html'), encoding='utf-8') as f:
+        return re.findall(r"^  (\w+): '", re.search(r'^const THEMES = \{\n(.*?)^\};', f.read(), re.M | re.S)[1], re.M)
 
 
 def make_level(a, source, id, name):
@@ -461,7 +467,7 @@ def main():
     ap.add_argument('--name', help='1 to 3 words (zip: taken from the file names)')
     ap.add_argument('--emoji', help='optional label in levels.js; the game does not show it')
     ap.add_argument('--only', help='zip: just these ids, comma-separated')
-    ap.add_argument('--theme', choices='dutch food animals nature winter things'.split())
+    ap.add_argument('--theme', choices=themes(), help='group in the level picker (default: none, which lists it under Other)')
     ap.add_argument('--colors', type=int, default=6, help='most colours, outline included (4 to 7, default 6)')
     ap.add_argument('--cols', type=int, help='art width in cells before scaling (default: the biggest that fits)')
     ap.add_argument('--scale', type=int, choices=(1, 2, 3), help='blocks per art cell side (default: 1 for photos, the biggest that fits for pixel art)')

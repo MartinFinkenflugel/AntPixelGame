@@ -1,5 +1,5 @@
 """Tests for photo2level.py: python3 tools/photo2level.test.py"""
-import io, os, sys, tempfile, unittest, zipfile
+import io, json, os, subprocess, sys, tempfile, unittest, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageDraw
 import photo2level as p2l
@@ -89,6 +89,27 @@ class Photo2Level(unittest.TestCase):
             self.assertEqual([i[:2] for i in p2l.read_zip(path) if i[0] != 'owl'], [('red-fox-1', 'Red fox 1'), ('red-fox-1-2', 'Red fox 1')])
             self.assertEqual(len(p2l.read_zip(path)), 3)
             self.assertEqual(os.listdir(d), ['pack.zip'])
+
+    def test_every_theme_of_the_game_is_accepted(self):
+        self.assertEqual(p2l.themes(), 'dutch food animals horses pirates nature winter things'.split())
+
+    def test_hardgen_keeps_the_hardest_layout_in_the_format_of_levels_js(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        rows = [''.join('krkyrgkyrg'[min(x, y, 19 - x, 19 - y)] for x in range(20)) for y in range(20)]   # rings inside rings
+        level = {'id': 'zz', 'name': 'Zz', 'palette': {'k': '#222222', 'r': '#e0262f', 'y': '#ffd400', 'g': '#43a047'}, 'rows': rows}
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, 'new.json'), os.path.join(d, 'out.json')
+            with open(src, 'w') as f:
+                json.dump([level], f)
+            subprocess.run(['node', os.path.join(root, 'tools', 'hardgen.js'), src, dst], check=True,
+                           env={**os.environ, 'K': '1'}, stderr=subprocess.DEVNULL)
+            with open(dst) as f:
+                best = json.load(f)[0]
+            with open(dst + '.cands.json') as f:
+                scores = [c['H'] for c in json.load(f)[0]['cands']]
+        self.assertGreater(max(scores), min(scores))
+        self.assertEqual(best['hard']['score'], max(scores))
+        self.assertEqual(set(best['hard']), {'score', 'randomFail', 'greedyWins', 'lookaheadWins'})
 
     def test_insert_keeps_hardness_order(self):
         level = lambda i, h: '  {\n    id: "%s",\n    hard: { score: %d, randomFail: 1 },\n  },\n' % (i, h)

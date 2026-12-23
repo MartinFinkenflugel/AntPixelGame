@@ -1,7 +1,8 @@
 // usage: node hardgen.js levels.json out.json
 // For each picture: try many generator layouts, measure random-play difficulty and whether
-// a greedy "human-like" player (1-step and 2-step lookahead) wins. Then pick a layout per level
-// so the 50 levels climb steadily in hardness, and order them by that measured hardness.
+// a greedy "human-like" player (1-step and 2-step lookahead) wins. Then keep the hardest layout per level
+// and order the levels by that measured hardness. `stacks` and `hard` in out.json are ready for levels.js.
+// SPREAD=1 (for a whole new pack): pick layouts that climb steadily in hardness from level to level instead.
 const E=require(require('path').join(__dirname,'..','engine.js')); const {greedy}=require('./greedy.js');
 const fs=require('fs'); const L=JSON.parse(fs.readFileSync(process.argv[2]));
 const GEN={maxTaps:40,budgetSec:420,animSecPerBlock:0.2,thinkSecPerTap:3,opener:true};
@@ -26,10 +27,10 @@ res.sort((a,b)=>(a.cands.at(-1)?.H??-1)-(b.cands.at(-1)?.H??-1));
 const n=res.length, out=[];
 res.forEach((r,idx)=>{
   if(!r.cands.length){console.error('NO LAYOUT',r.lv.id);return;}
-  const want=40+idx*(290-40)/(n-1);
+  const want=process.env.SPREAD&&n>1?40+idx*(290-40)/(n-1):300;
   let best=r.cands[0]; r.cands.forEach(c=>{if(Math.abs(c.H-want)<Math.abs(best.H-want))best=c;});
-  out.push(Object.assign({},r.lv,{stacks:best.stacks,hard:{H:best.H,random:best.diff,greedy1:best.g1,greedy2:best.g2,taps:best.taps,blocks:best.blocks,estSeconds:best.est}}));
+  out.push(Object.assign({},r.lv,{stacks:best.stacks,hard:{score:best.H,randomFail:best.diff,greedyWins:best.g1,lookaheadWins:best.g2}}));
+  console.error(r.lv.id.padEnd(12),'H',best.H,' tiles',best.taps,' blocks',best.blocks,' est seconds',best.est);
 });
-out.sort((a,b)=>a.hard.H-b.hard.H);
-out.forEach(l=>console.error(l.id.padEnd(12),JSON.stringify(l.hard)));
+out.sort((a,b)=>a.hard.score-b.hard.score);
 fs.writeFileSync(process.argv[3],JSON.stringify(out));

@@ -31,6 +31,7 @@ Every level is one object in the `LEVELS` array in `levels.js`. The engine docum
     "..."                                // one string per row
   ],
   stacks: [["b12","l4"], ["d9"], ...],   // made by the tools, never by hand
+  hard: { score: 296, randomFail: 96, greedyWins: false, lookaheadWins: false },   // made by the tools: score is the hardness H
   maxAnts: 30                            // optional: biggest tile allowed
 }
 ```
@@ -44,6 +45,7 @@ Every level is one object in the `LEVELS` array in `levels.js`. The engine docum
 | `rows` | All rows the same length. `.` is empty; every other character must be in `palette`. |
 | `pack` | `2` for the big, hard levels (all new levels). |
 | `stacks` | 3 or 4 stacks, each listed top first. A tile is colour letter + ant count, such as `r5`. |
+| `hard` | How hard the layout is, measured by the tools. `score` is H (see below) and decides the level's difficulty group. |
 | `maxAnts` | Defaults to 10% of the picture's blocks, but at least 20. |
 | `theme` | One of dutch, food, animals, horses, pirates, nature, winter, things (the `THEMES` map in `src/shell.html`). It decides the level's group in the level picker's Theme view; without one the level lands in Other. |
 
@@ -115,8 +117,8 @@ Steps 4 to 6 are mechanical and must be run, not reasoned about.
 1. Pick a subject and check its `id` is not already in `levels.js`.
 2. Plan the layers: write down which colour is outermost, which is buried, and which small details sit deepest.
 3. Draw the picture at 1x in a new `tools/art/batchN.py` with the helpers, then scale it with `up(rows, 2)`. Print the rows and look at them as text; fix stray pixels and asymmetry.
-4. Run the hardness pipeline on just the new level: dump it to JSON (`[{id, name, emoji, palette, rows}]`) and run `node tools/hardgen.js new.json out.json`. Pick the layout with the highest H that is still solvable.
-5. Paste the level, with its `stacks` and `pack: 2`, into `levels.js` at the position that matches its H.
+4. Run the hardness pipeline on just the new level: dump it to JSON (`[{id, name, emoji, palette, rows}]`) and run `node tools/hardgen.js new.json out.json`. `out.json` then holds the hardest solvable layout it found, with `stacks` and `hard` in the format of `levels.js`.
+5. Paste the level, with its `stacks`, `hard` and `pack: 2`, into `levels.js` at the position that matches its H (`hard.score`). The build fails without `hard`, because the level picker uses it for the difficulty group.
 6. Build and test: `node engine.test.js`, then `python3 src/build.py`. The build must finish with no FAILED line.
 7. Open `index.html` in a browser, play the level once with the hint button, and take a screenshot to check it looks right.
 8. Commit on a new branch and open a pull request for Martin to review. Never push to main, and never merge without Martin asking.
